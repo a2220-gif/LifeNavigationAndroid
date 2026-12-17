@@ -48,10 +48,10 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
 [data-theme="light"] .site-actions .delBtn{background:#fff0f2;color:#a52d43;border-color:#f0cbd2}
 @media(min-width:600px){main{padding:20px 22px 44px}form{grid-template-columns:1fr 1fr auto;align-items:end}form label:nth-child(3){display:none}tbody{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding-left:max(22px,calc((100vw - 860px)/2));padding-right:max(22px,calc((100vw - 860px)/2))}}
 
-#dynamicBackground{position:fixed;inset:0;z-index:-1;background:#090f1d center center/cover no-repeat;pointer-events:none;transition:background-image .5s ease}
+#dynamicBackground{position:fixed;inset:0;z-index:0;background:#090f1d center center/cover no-repeat;pointer-events:none;transition:background-image .5s ease}
 #dynamicBackground:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,20,.78),rgba(5,10,20,.64) 48%,rgba(5,10,20,.84))}
 body{position:relative;isolation:isolate;background:transparent!important}
-header,nav,main{position:relative}
+header,nav,main{position:relative;z-index:1}
 @media(max-width:700px){#dynamicBackground{background-position:center center;background-size:cover}#dynamicBackground:after{background:linear-gradient(180deg,rgba(5,10,20,.8),rgba(5,10,20,.68) 50%,rgba(5,10,20,.86))}}
 @media(min-width:701px){#dynamicBackground{background-position:center center;background-size:cover}#dynamicBackground:after{background:linear-gradient(90deg,rgba(5,10,20,.76),rgba(5,10,20,.58) 50%,rgba(5,10,20,.76))}}
 
@@ -377,7 +377,7 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   const url=queue.shift();
   if(url===lastImage&&queue.length){tryNext();return;}
   busy=true;
-  const img=new Image();img.referrerPolicy='no-referrer';
+  const img=new Image();img.referrerPolicy='no-referrer-when-downgrade';
   img.onload=()=>{if(img.naturalWidth<80||img.naturalHeight<80){tryNext();return;}layer.style.backgroundImage='url("'+url.replace(/["\\]/g,'\\$&')+'")';lastImage=url;busy=false;};
   img.onerror=()=>tryNext();
   img.src=url;
