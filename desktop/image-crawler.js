@@ -11,7 +11,7 @@ function absolute(value, base) {
 }
 function candidatesFrom(html, base) {
   const out = [], seen = new Set();
-  const add = value => { const u = absolute(value, base); if (u && !seen.has(u)) { seen.add(u); out.push(u); } };
+  const add = value => { const u = absolute(value, base); if (u && !/(?:avatar|logo|icon|sprite|banner|emoji|badge|button|qrcode|favicon|placeholder|loading|tracking|pixel)(?:[._/?=-]|$)/i.test(u) && !seen.has(u)) { seen.add(u); out.push(u); } };
   const tags = html.match(/<(?:meta|img|source|link)\b[^>]*>/gi) || [];
   for (const tag of tags) {
     const attrs = {};
