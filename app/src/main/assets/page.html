@@ -60,13 +60,44 @@ header,nav,main{position:relative;z-index:1}
 tbody tr{background:rgba(10,18,32,.20)!important}
 .auto-preview{background:rgba(11,21,37,.18)!important}
 
+
+/* Header menu and bilingual interface */
+header{position:sticky;}
+.header-actions{display:flex;align-items:center;gap:9px;}
+#menuToggle{font-size:1.55rem;font-weight:800;line-height:1;letter-spacing:-.08em;}
+.app-menu{position:absolute;right:18px;top:calc(100% + 8px);z-index:120;min-width:230px;padding:12px;border:1px solid #3b5278;border-radius:16px;background:rgba(13,25,44,.97);box-shadow:0 16px 40px #0008;backdrop-filter:blur(12px);}
+.app-menu[hidden]{display:none!important;}
+.menu-heading{padding:5px 8px 9px;color:#9aabc7;font-size:.8rem;font-weight:800;}
+.menu-item{display:block;width:100%;margin:4px 0;padding:11px 12px;border:1px solid #344968;border-radius:11px;background:#1b304e;color:#e8eefc;text-align:left;font-weight:700;}
+.menu-item.selected{border-color:#5b9bff;background:#294a78;}
+.menu-divider{height:1px;margin:9px 2px;background:#344968;}
+.language-options{display:flex;gap:8px;}
+.language-options .menu-item{width:50%;text-align:center;}
+[data-theme="light"] .app-menu{background:rgba(248,250,255,.98);border-color:#d8e0ee;}
+[data-theme="light"] .menu-heading{color:#64748b;}
+[data-theme="light"] .menu-item{background:#eaf1fc;color:#29466f;border-color:#d2def0;}
+[data-theme="light"] .menu-item.selected{background:#3979ee;color:#fff;border-color:#3979ee;}
 </style>
 </head>
 <body data-theme="dark">
 <div id="dynamicBackground" aria-hidden="true"></div>
 <header>
   <h1>生活导航</h1>
-  <button id="themeToggle">🌙</button>
+  <div class="header-actions">
+    <button id="themeToggle" aria-label="切换主题">🌙</button>
+    <button id="menuToggle" aria-label="打开菜单" aria-expanded="false">☰</button>
+  </div>
+  <div id="appMenu" class="app-menu" hidden>
+    <div class="menu-heading" data-menu-label="settings">设置</div>
+    <button id="imageCacheToggle" class="menu-item" type="button">图片缓存：开启</button>
+    <button id="imageCacheAction" class="menu-item" type="button">导出图片缓存</button>
+    <div class="menu-divider"></div>
+    <div class="menu-heading" data-menu-label="language">语言 / Language</div>
+    <div class="language-options">
+      <button id="langZh" class="menu-item language-button" type="button">简体中文</button>
+      <button id="langEn" class="menu-item language-button" type="button">English</button>
+    </div>
+  </div>
 </header>
 <div id="globalPreview" style="display:none;">
   <div class="closeBtn" onclick="document.getElementById('globalPreview').style.display='none'">×</div>
@@ -339,16 +370,72 @@ function openPreview(url){
 }
 
 function cacheSettingEnabled(){return localStorage.getItem('imageCacheEnabled')!=='false';}
+const appTranslations={
+ '私房写真':'Private Photos','数据仓库':'Data Warehouse','设置':'Settings','语言 / Language':'Language',
+ '简体中文':'简体中文','搜索写真网站名称或网址…':'Search photo sites by name or URL…',
+ 'COS写真 18+':'COS Photos 18+','COS写真':'COS Photos','网站名称：':'Website name:',
+ '链接：':'URL:','新增':'Add','打开网站':'Open website','预览':'Preview',
+ '★ 已收藏':'★ Saved','☆ 收藏':'☆ Save','删除':'Delete','正在自动加载预览…':'Loading preview…',
+ '预览暂不可用':'Preview unavailable','预览已加载':'Preview loaded','数据仓库':'Data Warehouse',
+ '文件保存在本机应用中，离线也可查看。卸载应用前请先备份文件。':'Files are stored on this device and available offline. Back up files before uninstalling.',
+ '＋ 添加文件':'＋ Add files','搜索文件名称…':'Search file names…',
+ '还没有保存文件，点击“添加文件”开始。':'No files saved yet. Select “Add files” to begin.',
+ '没有找到匹配的文件。':'No matching files found.','未知类型':'Unknown type',
+ '下载':'Download','重命名':'Rename','请输入新的文件名称：':'Enter a new file name:',
+ '确定删除文件“':'Delete file “','”吗？':'”?','读取文件仓库失败，请重新打开应用。':'Could not read the file warehouse. Please reopen the app.',
+ '保存失败，可能是手机存储空间不足。':'Save failed. Device storage may be full.',
+ '请完整填写名称与链接':'Please enter both a name and URL.',
+ '网址格式不正确，请检查后再添加':'Invalid URL. Check it and try again.',
+ '这个网址已经添加过了，不会重复保存。':'This URL has already been added and will not be duplicated.',
+ '预览暂不可用':'Preview unavailable','预览已加载':'Preview loaded',
+ '导出图片缓存':'Export image cache','打开图片缓存文件夹':'Open image cache folder',
+ '图片缓存：开启':'Image cache: On','图片缓存：关闭':'Image cache: Off',
+ 'COS写真 18+':'COS Photos 18+','COS写真':'COS Photos',
+ ' 个文件':' files'
+};
+const appReverseTranslations=Object.fromEntries(Object.entries(appTranslations).map(([a,b])=>[b,a]));
+let appLanguage=localStorage.getItem('appLanguage')==='en'?'en':'zh';
+function appTranslate(value){
+ const raw=String(value||''),trimmed=raw.trim();
+ let translated=appLanguage==='en'?(appTranslations[trimmed]||trimmed):(appReverseTranslations[trimmed]||trimmed);
+ if(appLanguage==='en'){
+  let m=trimmed.match(/^(\\d+) 个文件$/);if(m)translated=m[1]+' files';
+  m=trimmed.match(/^图片缓存：(开启|关闭)$/);if(m)translated='Image cache: '+(m[1]==='开启'?'On':'Off');
+ }else{
+  let m=trimmed.match(/^(\\d+) files$/);if(m)translated=m[1]+' 个文件';
+  m=trimmed.match(/^Image cache: (On|Off)$/);if(m)translated='图片缓存：'+(m[1]==='On'?'开启':'关闭');
+ }
+ return raw.replace(trimmed,translated);
+}
+function applyAppLanguage(){
+ document.documentElement.lang=appLanguage==='en'?'en':'zh-CN';
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ const nodes=[];while(walker.nextNode()){const n=walker.currentNode;if(!['SCRIPT','STYLE'].includes(n.parentElement?.tagName))nodes.push(n);}
+ nodes.forEach(n=>{const v=appTranslate(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v;});
+ document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>['placeholder','title','aria-label'].forEach(attr=>{if(el.hasAttribute(attr)){const v=appTranslate(el.getAttribute(attr));if(v!==el.getAttribute(attr))el.setAttribute(attr,v);}}));
+ document.querySelectorAll('[data-menu-label]').forEach(el=>{el.textContent=appLanguage==='en'?(el.dataset.menuLabel==='settings'?'Settings':'Language'):(el.dataset.menuLabel==='settings'?'设置':'语言 / Language');});
+ document.getElementById('langZh')?.classList.toggle('selected',appLanguage==='zh');
+ document.getElementById('langEn')?.classList.toggle('selected',appLanguage==='en');
+ updateImageCacheControls();
+}
 function updateImageCacheControls(){
- const host=document.querySelector('#photosSection>div:first-child');if(!host||document.getElementById('imageCacheToggle'))return;
- const style='border:1px solid #58749e;border-radius:12px;padding:10px 13px;background:#203553;color:#e4edff;font-weight:700';
- const toggle=document.createElement('button');toggle.id='imageCacheToggle';toggle.type='button';toggle.style.cssText=style;
- const refresh=()=>{toggle.textContent='图片缓存：'+(cacheSettingEnabled()?'开启':'关闭');};
- toggle.addEventListener('click',()=>{localStorage.setItem('imageCacheEnabled',cacheSettingEnabled()?'false':'true');refresh();});refresh();host.appendChild(toggle);
- const action=document.createElement('button');action.type='button';action.style.cssText=style;
- action.textContent=window.AndroidBridge?'导出图片缓存':'打开图片缓存文件夹';
- action.addEventListener('click',()=>{if(window.AndroidBridge&&AndroidBridge.exportImageCache)AndroidBridge.exportImageCache();else if(window.DesktopBridge&&DesktopBridge.openImageCacheFolder)DesktopBridge.openImageCacheFolder();});
- host.appendChild(action);
+ const toggle=document.getElementById('imageCacheToggle'),action=document.getElementById('imageCacheAction');
+ if(!toggle||!action)return;
+ toggle.textContent=appTranslate('图片缓存：'+(cacheSettingEnabled()?'开启':'关闭'));
+ action.textContent=appTranslate(window.AndroidBridge?'导出图片缓存':'打开图片缓存文件夹');
+}
+function initAppMenu(){
+ const menu=document.getElementById('appMenu'),toggle=document.getElementById('menuToggle');
+ toggle.addEventListener('click',()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));});
+ document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!toggle.contains(e.target)){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}});
+ document.getElementById('imageCacheToggle').addEventListener('click',()=>{localStorage.setItem('imageCacheEnabled',cacheSettingEnabled()?'false':'true');updateImageCacheControls();});
+ document.getElementById('imageCacheAction').addEventListener('click',()=>{if(window.AndroidBridge&&AndroidBridge.exportImageCache)AndroidBridge.exportImageCache();else if(window.DesktopBridge&&DesktopBridge.openImageCacheFolder)DesktopBridge.openImageCacheFolder();});
+ document.getElementById('langZh').addEventListener('click',()=>{appLanguage='zh';localStorage.setItem('appLanguage','zh');applyAppLanguage();});
+ document.getElementById('langEn').addEventListener('click',()=>{appLanguage='en';localStorage.setItem('appLanguage','en');applyAppLanguage();});
+ const observer=new MutationObserver(()=>applyAppLanguage());
+ observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+ applyAppLanguage();
 }
 
 /* ===================== 选项卡 ===================== */
