@@ -8,7 +8,7 @@
 *{box-sizing:border-box}html{font-family:system-ui,-apple-system,"Noto Sans",Arial,sans-serif;background:var(--bg);color:var(--text)}
 body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#1b3765 0,transparent 48%),var(--bg);color:var(--text)}
 button,input{font:inherit}button{cursor:pointer}
-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:16px 18px;background:rgba(9,15,29,.94);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:16px 18px;background:rgba(9,15,29,.28);backdrop-filter:none;border-bottom:1px solid rgba(255,255,255,.12)}
 header h1{font-size:1.25rem;letter-spacing:.04em;margin:0;font-weight:750}header h1:before{content:"✦";color:#76a8ff;margin-right:9px}
 header button{width:42px;height:42px;border:1px solid #3b5278;border-radius:14px;background:#172945;color:#dce9ff;font-size:1.1rem}
 nav{display:flex;gap:10px;padding:14px 16px 4px;max-width:900px;margin:auto;flex-wrap:wrap}#warehouseSection .warehouse-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px}#warehouseSection button{border:1px solid #3b5275;border-radius:10px;padding:10px 13px;background:#203553;color:#dce9ff;font-weight:650}#warehouseSection .primary{background:linear-gradient(135deg,#3979ee,#5b9bff);border:0}#warehouseSearch{width:100%;padding:12px;border:1px solid #344968;border-radius:12px;background:#0c1729;color:var(--text);margin-bottom:12px}#warehouseList{display:grid;gap:10px}.file-item{background:#1a2b46;border:1px solid #2b4162;border-radius:13px;padding:13px}.file-meta{color:var(--muted);font-size:.78rem;margin:5px 0 10px;overflow-wrap:anywhere}.file-actions{display:flex;gap:8px;flex-wrap:wrap}.file-actions button{padding:7px 10px;font-size:.8rem}.file-empty{padding:24px;text-align:center;color:var(--muted)}[data-theme="light"] #warehouseSearch{background:#f7f9fd;color:#1c2940;border-color:#d8e0ee}[data-theme="light"] .file-item{background:#f8faff;border-color:#dce5f3}[data-theme="light"] #warehouseSection button{background:#eaf1fc;color:#29466f;border-color:#d2def0}[data-theme="light"] #warehouseSection button.primary{background:linear-gradient(135deg,#3979ee,#5b9bff);color:white}
@@ -49,14 +49,14 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
 @media(min-width:600px){main{padding:20px 22px 44px}form{grid-template-columns:1fr 1fr auto;align-items:end}form label:nth-child(3){display:none}tbody{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding-left:max(22px,calc((100vw - 860px)/2));padding-right:max(22px,calc((100vw - 860px)/2))}}
 
 #dynamicBackground{position:fixed;inset:0;z-index:0;background:#090f1d center center/cover no-repeat;pointer-events:none;transition:background-image .5s ease}
-#dynamicBackground:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,20,.12),rgba(5,10,20,.04) 48%,rgba(5,10,20,.18))}
+#dynamicBackground:after{content:"";position:absolute;inset:0;background:rgba(5,10,20,.015)}
 body{position:relative;isolation:isolate;background:transparent!important}
 header,nav,main{position:relative;z-index:1}
-@media(max-width:700px){#dynamicBackground{background-position:center center;background-size:cover}#dynamicBackground:after{background:linear-gradient(180deg,rgba(5,10,20,.10),rgba(5,10,20,.03) 50%,rgba(5,10,20,.14))}}
-@media(min-width:701px){#dynamicBackground{background-position:center center;background-size:cover}#dynamicBackground:after{background:rgba(5,10,20,.06)}}
-.card{background:rgba(15,26,44,.62)!important;backdrop-filter:blur(3px)}
-tbody tr{background:rgba(20,34,57,.62)!important}
-.auto-preview{background:rgba(11,21,37,.55)!important}
+@media(max-width:700px){#dynamicBackground{background-position:center center;background-size:cover}#dynamicBackground:after{background:rgba(5,10,20,.015)}}
+@media(min-width:701px){#dynamicBackground{background-position:center center;background-size:cover}#dynamicBackground:after{background:rgba(5,10,20,.015)}}
+.card{background:rgba(10,18,32,.20)!important;backdrop-filter:none}
+tbody tr{background:rgba(10,18,32,.20)!important}
+.auto-preview{background:rgba(11,21,37,.18)!important}
 
 </style>
 </head>
