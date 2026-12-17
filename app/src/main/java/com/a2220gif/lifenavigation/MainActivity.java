@@ -98,8 +98,23 @@ public class MainActivity extends Activity {
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
      File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File dir=new File(base,"图片缓存");if(!dir.exists()&&!dir.mkdirs())return;
-     String key=hash.toString();File[] existing=dir.listFiles();if(existing!=null)for(File f:existing)if(f.getName().startsWith(key+"."))return;
-     File out=new File(dir,key+ext);try(FileOutputStream stream=new FileOutputStream(out)){stream.write(data);}
+     String key=hash.toString();File[] existing=dir.listFiles();String cachedName=key+ext;
+     if(existing!=null)for(File f:existing)if(f.getName().startsWith(key+".")){cachedName=f.getName();break;}
+     File out=new File(dir,cachedName);if(!out.exists())try(FileOutputStream stream=new FileOutputStream(out)){stream.write(data);}
+     getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString(imageUrl,cachedName).apply();
+    }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}});
+   }
+   @JavascriptInterface public void deleteCachedBackgroundImage(String imageUrl,String pageUrl){
+    backgroundExecutor.execute(()->{HttpURLConnection c=null;try{
+     File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File dir=new File(base,"图片缓存");
+     android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
+     String mapped=prefs.getString(imageUrl,null);
+     if(mapped!=null){File target=new File(dir,mapped);if(target.isFile())target.delete();prefs.edit().remove(imageUrl).apply();return;}
+     URL u=new URL(imageUrl);if(!"https".equalsIgnoreCase(u.getProtocol())&&!"http".equalsIgnoreCase(u.getProtocol()))return;
+     c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(9000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(true);
+     c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");c.setRequestProperty("Accept","image/*");if(pageUrl!=null&&pageUrl.startsWith("http"))c.setRequestProperty("Referer",pageUrl);
+     int status=c.getResponseCode();String type=(c.getContentType()==null?"":c.getContentType().split(";")[0]).toLowerCase();if(status<200||status>=300||!type.startsWith("image/"))return;
+     try(InputStream in=c.getInputStream()){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)return;bytes.write(buf,0,n);}byte[] digest=MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray());StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));File[] cached=dir.listFiles();if(cached!=null)for(File f:cached)if(f.getName().startsWith(hash.toString()+"."))f.delete();}
     }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}});
    }
    @JavascriptInterface public void exportImageCache(){
