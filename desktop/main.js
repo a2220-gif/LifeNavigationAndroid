@@ -13,7 +13,7 @@ ipcMain.handle('background:save-image', async (_event, dataUrl) => {
   const bytes=Buffer.from(match[2],'base64');if(!bytes.length||bytes.length>5*1024*1024)return false;
   const dir=imageCacheDir();fs.mkdirSync(dir,{recursive:true});const hash=crypto.createHash('sha256').update(bytes).digest('hex');
   const ext=({'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','image/gif':'.gif','image/avif':'.avif','image/bmp':'.bmp'})[match[1].toLowerCase()]||'.img';
-  const target=path.join(dir,hash+ext);if(!fs.existsSync(target))fs.writeFileSync(target,bytes,{flag:'wx'});return true;
+  const duplicate=fs.existsSync(dir)&&fs.readdirSync(dir).some(name=>name.startsWith(hash+'.'));if(!duplicate){const target=path.join(dir,hash+ext);fs.writeFileSync(target,bytes,{flag:'wx'});}return true;
  }catch(_){return false;}
 });
 ipcMain.handle('background:open-cache', async () => {
