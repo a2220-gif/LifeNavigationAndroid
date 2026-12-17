@@ -64,20 +64,6 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
   <button id="tab-photos">私房写真</button>
 </nav>
 <main>
-  <!-- 表单卡片 -->
-  <div id="formBox" class="card">
-    <form id="addForm" onsubmit="event.preventDefault(); addRow();">
-      <label>网站名称：
-        <input type="text" id="addName" placeholder="例如：CosplayTele" required>
-      </label>
-      <label>链接：
-        <input type="url" id="addURL" placeholder="https://cosplaytele.com/" required>
-      </label>
-      <label></label>
-      <button type="submit">新增</button>
-    </form>
-
-  </div>
   <!-- 列表卡片 -->
   <div id="listBox" class="card">
     <input id="searchInput" type="search" placeholder="搜索网站名称或网址…">
@@ -92,6 +78,20 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
       <div style="display:flex;gap:1rem;margin-bottom:1rem;">
         <button id="btnAdult" class="filterBtn active" data-view="adult">COS 写真 18+</button>
         <button id="btnNormal" class="filterBtn" data-view="normal">COS 写真</button>
+      </div>
+      <!-- 私房写真新增网站 -->
+  <div id="formBox" class="card">
+    <form id="addForm" onsubmit="event.preventDefault(); addRow();">
+      <label>网站名称：
+        <input type="text" id="addName" placeholder="例如：CosplayTele" required>
+      </label>
+      <label>链接：
+        <input type="url" id="addURL" placeholder="https://cosplaytele.com/" required>
+      </label>
+      <label></label>
+      <button type="submit">新增</button>
+    </form>
+
       </div>
       <!-- 成人站点表格（默认可见） -->
       <table id="tableAdult" style="display:block;">
@@ -245,9 +245,11 @@ function addRow(){
   const url=document.getElementById('addURL').value.trim();
   if(!name||!url){alert('请完整填写名称与链接');return;}
   if(sites.some(r=>r[1]===url)){alert('链接已存在');return;}
-  sites.push([name,url,'normal']);
+  const category=currentTab==='photos'?currentPhotoView:'normal';
+  sites.push([name,url,category]);
   if(currentTab==='photos'){
     renderNormal();renderAdult();
+    showView(currentPhotoView);
   }else{
     renderAll();
   }
@@ -271,7 +273,9 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 
 /* ===================== 视图切换（成人/正常） ===================== */
+let currentPhotoView='adult';
 function showView(view){
+  currentPhotoView=view;
   if(view==='adult'){
     document.getElementById('tableAdult').style.display='block';
     document.getElementById('tableNormal').style.display='none';
@@ -303,7 +307,6 @@ let currentTab='all';
 function showAll(){
   currentTab='all';
   tabAll.classList.add('active');tabPhotos.classList.remove('active');
-  formBox.style.display='block';
   tableAll.style.display='block';
   photosSection.style.display='none';
   renderAll();
@@ -311,7 +314,6 @@ function showAll(){
 function showPhotos(){
   currentTab='photos';
   tabAll.classList.remove('active');tabPhotos.classList.add('active');
-  formBox.style.display='none';
   tableAll.style.display='none';
   photosSection.style.display='block';
   renderAdult();renderNormal();
