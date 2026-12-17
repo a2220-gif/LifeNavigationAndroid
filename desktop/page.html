@@ -30,6 +30,8 @@ tbody tr:hover{border-color:#5b8fe5;transform:translateY(-1px)}td{display:block;
 .badge{display:inline-block;background:#354968;color:#c6d8f6;font-size:.7rem;padding:3px 8px;border-radius:20px;margin-left:7px}.badge.adult{background:#542b42;color:#ffb9d2}
 #photosSection>div:first-child{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap}
 .auto-preview{margin-top:12px;border:1px solid #314866;border-radius:12px;overflow:hidden;background:#0b1525}
+.auto-preview.preview-failed{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+.auto-preview.preview-failed .preview-note{background:transparent!important;color:rgba(220,232,255,.72);padding:5px 2px}
 .preview-note{padding:8px 10px;color:var(--muted);font-size:.78rem}
 .auto-preview .previewFrame{display:block;width:100%;height:320px;border:0;background:#fff}
 #globalPreview{position:fixed;inset:0 0 auto;height:55vh;background:#101a2b;border-bottom:1px solid var(--line);display:none;flex-direction:column;padding:10px;z-index:99}
@@ -233,7 +235,8 @@ function watchPreview(frame,row,url){
   timer=setTimeout(()=>{
    if(finished)return;
    finished=true;previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
-   const note=row.querySelector('.preview-note');if(note)note.textContent='可能无法嵌入，已自动排到后面';
+   const wrap=row.querySelector('.auto-preview');if(wrap)wrap.classList.add('preview-failed');frame.style.display='none';
+   const note=row.querySelector('.preview-note');if(note)note.textContent='预览暂不可用';
    reorderPreviewRows(row.parentElement);
   },15000);
  };
@@ -250,7 +253,8 @@ function watchPreview(frame,row,url){
  frame.addEventListener('error',()=>{
   if(finished)return;finished=true;if(timer)clearTimeout(timer);
   previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
-  const note=row.querySelector('.preview-note');if(note)note.textContent='预览加载失败，已自动排到后面';
+  const wrap=row.querySelector('.auto-preview');if(wrap)wrap.classList.add('preview-failed');frame.style.display='none';
+  const note=row.querySelector('.preview-note');if(note)note.textContent='预览暂不可用';
   reorderPreviewRows(row.parentElement);
  });
 }
