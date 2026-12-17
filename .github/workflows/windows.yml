@@ -2,9 +2,6 @@ name: Build Windows Portable
 on:
   push:
     branches: [main]
-    paths:
-      - 'desktop/**'
-      - '.github/workflows/windows.yml'
   workflow_dispatch:
 jobs:
   build:
