@@ -566,13 +566,16 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
  }
  if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
  if(dislikeBtn)dislikeBtn.addEventListener('click',()=>rateCurrent(-1));
+ function looksLikePhotoAsset(source){
+  return !/(?:avatar|logo|icon|sprite|banner|emoji|badge|button|qrcode|favicon|placeholder|loading|tracking|pixel)(?:[._/?=-]|$)/i.test(String(source||''));
+ }
  function showImage(source,siteUrl){
   return new Promise(resolve=>{
-   if(!source){resolve(false);return;}
+   if(!source||!looksLikePhotoAsset(source)){resolve(false);return;}
    const img=new Image();
    img.onload=()=>{
     const ratio=img.naturalWidth/Math.max(1,img.naturalHeight);
-    const valid=img.naturalWidth>=260&&img.naturalHeight>=180&&ratio>1.18;
+    const valid=img.naturalWidth>=1000&&img.naturalHeight>=650&&ratio>1.18;
     if(!valid){resolve(false);return;}
     layer.style.backgroundImage='url("'+source.replace(/["\\]/g,'\\$&')+'")';
     currentImageKey=imageKey(source);currentSite=siteUrl||'';
