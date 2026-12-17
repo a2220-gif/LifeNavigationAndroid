@@ -414,7 +414,7 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
  window.__bgCandidates=(id,json)=>{
   try{
    const urls=JSON.parse(json||'[]');
-   const url=Array.isArray(urls)?urls.find(x=>typeof x==='string'&&/^https?:\\/\\//i.test(x)&&x!==lastImage):null;
+   const url=Array.isArray(urls)?urls.find(x=>typeof x==='string'&&/^https?:\/\//i.test(x)&&x!==lastImage):null;
    if(url)displayImage(url);else busy=false;
   }catch(e){busy=false;}
  };
