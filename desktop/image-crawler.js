@@ -1,50 +1,69 @@
-const MAX_HTML = 2 * 1024 * 1024;
+const MAX_HTML = 3 * 1024 * 1024;
 const MAX_IMAGE = 5 * 1024 * 1024;
-const TIMEOUT = 12000;
+const TIMEOUT = 9000;
+const MAX_CANDIDATES = 180;
 
 function absolute(value, base) {
   if (!value) return null;
-  value = value.trim().replace(/^['"]|['"]$/g, '');
+  value = value.trim().replace(/^['"]|['"]$/g, '').replace(/&amp;/g, '&');
   if (!value || /^(data:|blob:|javascript:|#)/i.test(value)) return null;
   try { const u = new URL(value, base); return /^https?:$/.test(u.protocol) ? u.href : null; }
   catch (_) { return null; }
 }
+
 function candidatesFrom(html, base) {
   const out = [], seen = new Set();
-  const add = value => { const u = absolute(value, base); if (u && !/(?:avatar|logo|icon|sprite|banner|emoji|badge|button|qrcode|favicon|placeholder|loading|tracking|pixel)(?:[._/?=-]|$)/i.test(u) && !seen.has(u)) { seen.add(u); out.push(u); } };
+  const add = value => {
+    const u = absolute(value, base);
+    if (u && !/(?:avatar|logo|icon|sprite|banner|emoji|badge|button|qrcode|favicon|placeholder|loading|tracking|pixel)(?:[._/?=-]|$)/i.test(u) && !seen.has(u)) {
+      seen.add(u); out.push(u);
+    }
+  };
   const tags = html.match(/<(?:meta|img|source|link)\b[^>]*>/gi) || [];
   for (const tag of tags) {
     const attrs = {};
     for (const m of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? '';
     const tagName = /^<\s*(\w+)/.exec(tag)?.[1]?.toLowerCase();
+    const key = (attrs.property || attrs.name || attrs.rel || '').toLowerCase();
     if (tagName === 'meta') {
-      const key = (attrs.property || attrs.name || '').toLowerCase();
-      if (['og:image','og:image:url','twitter:image','twitter:image:src'].includes(key)) add(attrs.content);
+      if (/image|thumbnail|poster/.test(key)) add(attrs.content);
     } else if (tagName === 'img' || tagName === 'source') {
-      for (const key of ['data-src','data-original','data-lazy-src','data-url','data-image','src']) add(attrs[key]);
-      for (const key of ['srcset','data-srcset']) if (attrs[key]) {
-        for (const entry of attrs[key].split(',').slice(-3)) add(entry.trim().split(/\s+/)[0]);
+      for (const attr of ['data-src','data-original','data-original-src','data-lazy-src','data-lazy','data-url','data-image','data-img','data-echo','data-cfsrc','data-ks-lazyload','data-actualsrc','data-zoom-image','data-flickity-lazyload','src']) add(attrs[attr]);
+      for (const attr of ['srcset','data-srcset']) if (attrs[attr]) {
+        for (const entry of attrs[attr].split(',')) add(entry.trim().split(/\s+/)[0]);
       }
-    } else if (tagName === 'link' && /image_src/i.test(attrs.rel || '')) add(attrs.href);
-    if (out.length >= 60) break;
+    } else if (tagName === 'link' && /image_src|preload/i.test(attrs.rel || '') && /image/i.test(attrs.as || 'image')) add(attrs.href);
+    if (out.length >= MAX_CANDIDATES) break;
   }
-  if (out.length < 60) for (const m of html.matchAll(/background-image\s*:\s*url\(\s*(['"]?)(.*?)\1\s*\)/gi)) {
-    add(m[2]); if (out.length >= 60) break;
+  if (out.length < MAX_CANDIDATES) {
+    const css = /background(?:-image)?\s*:[^;{}]{0,240}?url\(\s*(['"]?)(.*?)\1\s*\)/gi;
+    for (const m of html.matchAll(css)) { add(m[2]); if (out.length >= MAX_CANDIDATES) break; }
+  }
+  if (out.length < MAX_CANDIDATES) {
+    const normalized = html.replace(/\\\//g, '/').replace(/&amp;/g, '&');
+    const embedded = /["']([^"'\s<>]{8,500}\.(?:jpe?g|png|webp|gif|avif)(?:\?[^"'\s<>]*)?)["']/gi;
+    for (const m of normalized.matchAll(embedded)) { add(m[1]); if (out.length >= MAX_CANDIDATES) break; }
   }
   return out;
 }
+
 async function fetchWithTimeout(url, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT);
   try { return await fetch(url, { ...options, signal: controller.signal, redirect: 'follow' }); }
   finally { clearTimeout(timer); }
 }
+
 function imageDimensions(b) {
   if (b.length >= 24 && b.toString('ascii', 1, 4) === 'PNG') return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
   if (b.length >= 10 && b.toString('ascii', 0, 3) === 'GIF') return { w: b.readUInt16LE(6), h: b.readUInt16LE(8) };
   if (b.length >= 30 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') {
     const kind = b.toString('ascii', 12, 16);
     if (kind === 'VP8X') return { w: 1 + b.readUIntLE(24, 3), h: 1 + b.readUIntLE(27, 3) };
+    if (kind === 'VP8 ') {
+      const marker = b.indexOf(Buffer.from([0x9d,0x01,0x2a]), 20);
+      if (marker >= 0 && marker + 7 <= b.length) return { w: b.readUInt16LE(marker + 3) & 0x3fff, h: b.readUInt16LE(marker + 5) & 0x3fff };
+    }
   }
   if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8) {
     let i = 2;
@@ -58,36 +77,46 @@ function imageDimensions(b) {
   }
   return null;
 }
+
+async function fetchOneImage(imageUrl, referer) {
+  try {
+    const image = await fetchWithTimeout(imageUrl, { headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+      'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+      'Referer': referer,
+      'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
+    }});
+    if (!image.ok) return null;
+    const type = (image.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!/^image\/(jpeg|png|webp|gif|avif|bmp)$/i.test(type)) return null;
+    if (Number(image.headers.get('content-length') || 0) > MAX_IMAGE) return null;
+    const bytes = Buffer.from(await image.arrayBuffer());
+    if (!bytes.length || bytes.length > MAX_IMAGE) return null;
+    const size = imageDimensions(bytes);
+    if (!size || size.w < 700 || size.h < 450 || size.w / size.h <= 1.18) return null;
+    return { data: 'data:' + type + ';base64,' + bytes.toString('base64'), area: size.w * size.h };
+  } catch (_) { return null; }
+}
+
 async function fetchBackgroundImage(pageUrl) {
   try {
     const page = new URL(pageUrl);
     if (!/^https?:$/.test(page.protocol)) return null;
     const response = await fetchWithTimeout(page.href, { headers: {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36',
-      'Accept': 'text/html,application/xhtml+xml'
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+      'Accept': 'text/html,application/xhtml+xml',
+      'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
     }});
     if (!response.ok || !/html/i.test(response.headers.get('content-type') || '')) return null;
     const html = (await response.text()).slice(0, MAX_HTML);
     const urls = candidatesFrom(html, response.url || page.href);
-    for (const imageUrl of urls) {
-      try {
-        const image = await fetchWithTimeout(imageUrl, { headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36',
-          'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-          'Referer': response.url || page.href
-        }});
-        if (!image.ok) continue;
-        const type = (image.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-        if (!/^image\/(jpeg|png|webp|gif|avif|bmp)$/i.test(type)) continue;
-        if (Number(image.headers.get('content-length') || 0) > MAX_IMAGE) continue;
-        const bytes = Buffer.from(await image.arrayBuffer());
-        if (!bytes.length || bytes.length > MAX_IMAGE) continue;
-        const size = imageDimensions(bytes);
-        if (!size || size.w < 260 || size.h < 180 || size.w / size.h <= 1.18) continue;
-        return 'data:' + type + ';base64,' + bytes.toString('base64');
-      } catch (_) { }
+    for (let i = 0; i < urls.length; i += 16) {
+      const batch = await Promise.all(urls.slice(i, i + 16).map(url => fetchOneImage(url, response.url || page.href)));
+      const valid = batch.filter(Boolean).sort((a, b) => b.area - a.area);
+      if (valid.length) return valid[0].data;
     }
   } catch (_) { }
   return null;
 }
+
 module.exports = { fetchBackgroundImage, candidatesFrom, imageDimensions };
