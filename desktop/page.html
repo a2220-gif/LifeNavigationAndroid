@@ -303,6 +303,7 @@ nav button.active{background:rgba(45,92,160,.30)!important;box-shadow:none!impor
   </div>
   <div id="appMenu" class="app-menu" hidden>
     <div class="menu-heading" data-menu-label="settings">设置</div>
+    <button id="privateSyncOpen" class="menu-item" type="button">私人数据同步 / Private Sync</button>
     <button id="imageCacheToggle" class="menu-item" type="button">图片缓存：开启</button>
     <button id="imageCacheAction" class="menu-item" type="button">导出图片缓存</button>
     <div class="menu-divider"></div>
@@ -367,6 +368,15 @@ nav button.active{background:rgba(45,92,160,.30)!important;box-shadow:none!impor
     <input id="warehouseSearch" type="search" placeholder="搜索文件名称…">
     <div id="warehouseList"><div class="file-empty">还没有保存文件，点击“添加文件”开始。</div></div>
   </section>
+<section id="privateSyncPanel" class="card" style="display:none;position:relative;z-index:30;margin:12px auto;max-width:900px;">
+  <h2 style="margin:0 0 10px;">私人数据同步</h2>
+  <p style="font-size:.85rem;color:var(--muted);">连接 Windows 私人服务器。先在两台设备登录同一个 Tailscale 账号，并保持 Windows 电脑开机。</p>
+  <label style="display:block;margin:10px 0 6px;">服务器地址</label><input id="syncServerUrl" placeholder="http://100.x.x.x:8765" style="width:100%;padding:12px;border-radius:10px;">
+  <label style="display:block;margin:10px 0 6px;">同步密钥</label><input id="syncServerToken" type="password" placeholder="粘贴 Windows 端显示的密钥" style="width:100%;padding:12px;border-radius:10px;">
+  <div class="warehouse-toolbar" style="margin-top:12px;"><button id="syncSaveConfig" type="button">保存连接</button><button id="syncNow" class="primary" type="button">立即同步</button><button id="syncClose" type="button">关闭</button></div>
+  <div id="syncStatus" style="font-size:.85rem;color:var(--muted);overflow-wrap:anywhere;">尚未连接</div>
+  <div id="desktopServerInfo" style="font-size:.82rem;color:var(--muted);overflow-wrap:anywhere;margin-top:8px;"></div>
+ </section>
 </main>
 <script>
 /* ===================== 数据 ===================== */
@@ -906,6 +916,65 @@ if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
  document.addEventListener('pointerup',event=>{if(event.pointerType==='mouse'||!isBlankArea(event.target))return;const now=Date.now(),point={x:event.clientX,y:event.clientY,time:now};if(lastTap&&now-lastTap.time<500&&Math.hypot(point.x-lastTap.x,point.y-lastTap.y)<80)switchOnDoubleTap(event);else lastTap=point;},{passive:true});
  rotate();
  setInterval(()=>rotate(),5000);
+})();
+
+/* Private server pairing and safe merge sync */
+(()=>{
+ const panel=document.getElementById('privateSyncPanel');if(!panel)return;
+ const $=id=>document.getElementById(id), status=$('syncStatus');
+ const readConfig=()=>({url:(localStorage.getItem('privateSyncUrl')||'').replace(/\\/$/,''),token:localStorage.getItem('privateSyncToken')||''});
+ const cfg=readConfig();$('syncServerUrl').value=cfg.url;$('syncServerToken').value=cfg.token;
+ function setStatus(v){status.textContent=v;}
+ async function getDesktopInfo(){
+  if(!window.DesktopBridge?.getPrivateServerInfo)return;
+  try{
+   const info=await DesktopBridge.getPrivateServerInfo();
+   const addresses=(info.addresses||[]).map(x=>x.address);
+   $('desktopServerInfo').textContent='Windows 服务状态：'+info.status+'；端口：'+info.port+'；数据目录：'+info.root+'；Tailscale 地址：'+(addresses.join(' / ')||'未检测到，请确认 Tailscale 已连接');
+   if(!readConfig().url&&addresses.length)$('syncServerUrl').value='http://'+addresses[0]+':'+info.port;
+   if(info.token&&!$('syncServerToken').value)$('syncServerToken').value=info.token;
+  }catch(e){$('desktopServerInfo').textContent='无法读取 Windows 服务状态';}
+ }
+ $('privateSyncOpen').addEventListener('click',()=>{panel.style.display='block';getDesktopInfo();panel.scrollIntoView({behavior:'smooth',block:'center'});});
+ $('syncClose').addEventListener('click',()=>panel.style.display='none');
+ $('syncSaveConfig').addEventListener('click',()=>{const url=$('syncServerUrl').value.trim().replace(/\\/$/,'');const token=$('syncServerToken').value.trim();if(!/^https?:\\/\\//i.test(url)||!token){setStatus('请填写有效的服务器地址和密钥');return;}localStorage.setItem('privateSyncUrl',url);localStorage.setItem('privateSyncToken',token);setStatus('连接信息已保存在本设备');});
+ async function request(path,options={}){
+  const c=readConfig();if(!c.url||!c.token)throw new Error('请先填写并保存服务器地址和密钥');
+  const res=await fetch(c.url+path,{...options,headers:{'Authorization':'Bearer '+c.token,'Content-Type':'application/json',...(options.headers||{})}});
+  const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||('HTTP '+res.status));return data;
+ }
+ async function blobToBase64(blob){return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]||'');r.onerror=reject;r.readAsDataURL(blob);});}
+ async function syncAll(){
+  $('syncSaveConfig').click();
+  const c=readConfig();if(!c.url||!c.token)throw new Error('缺少连接信息');
+  setStatus('正在连接私人服务器…');
+  const health=await fetch(c.url+'/api/health');if(!health.ok)throw new Error('服务器无法访问，请检查电脑开机及 Tailscale 连接');
+  const remoteSites=(await request('/api/sites')).sites||[];
+  const localSites=Array.isArray(sites)?sites:[];
+  const byUrl=new Map();for(const row of [...remoteSites,...localSites])if(Array.isArray(row)&&row.length>=2){const key=String(row[1]).toLowerCase().replace(/\\/$/,'');if(!byUrl.has(key))byUrl.set(key,row);}
+  const merged=[...byUrl.values()];sites=merged;localStorage.setItem('siteData',JSON.stringify(merged));if(typeof renderAdult==='function')renderAdult();if(typeof renderNormal==='function')renderNormal();
+  await request('/api/sites',{method:'PUT',body:JSON.stringify({sites:merged})});
+  const remote=(await request('/api/files')).files||[];
+  const local=await warehouseTx('readonly',st=>st.getAll());
+  const remoteIds=new Set(remote.map(f=>f.id));
+  for(const f of local){
+   if(f.remoteId&&remoteIds.has(f.remoteId))continue;
+   const data=await blobToBase64(f.blob);
+   const result=await request('/api/files',{method:'POST',body:JSON.stringify({name:f.name,type:f.type,size:f.size,savedAt:f.savedAt,data})});
+   f.remoteId=result.file.id;await warehouseTx('readwrite',st=>st.put(f));remoteIds.add(f.remoteId);
+  }
+  for(const meta of remote){
+   const exists=local.some(f=>f.remoteId===meta.id);if(exists)continue;
+   const full=await request('/api/files/'+meta.id);const bytes=Uint8Array.from(atob(full.data),c=>c.charCodeAt(0));
+   const blob=new Blob([bytes],{type:full.type||'application/octet-stream'});
+   await warehouseTx('readwrite',st=>st.add({name:full.name,type:full.type,size:full.size,savedAt:full.savedAt,blob,remoteId:full.id}));
+  }
+  await renderWarehouse();
+  setStatus('同步完成：网站 '+merged.length+' 个；文件 '+(await warehouseTx('readonly',st=>st.getAll())).length+' 个。');
+ }
+ $('syncNow').addEventListener('click',async()=>{try{$('syncNow').disabled=true;await syncAll();}catch(e){setStatus('同步未完成：'+e.message);}finally{$('syncNow').disabled=false;}});
+ if(window.DesktopBridge?.getPrivateServerInfo)getDesktopInfo();
+ setInterval(()=>{if(document.visibilityState==='visible'&&readConfig().url&&readConfig().token)syncAll().catch(e=>setStatus('自动同步暂停：'+e.message));},60000);
 })();
 </script>
 </body>
