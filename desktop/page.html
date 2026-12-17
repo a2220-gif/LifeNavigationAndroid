@@ -212,6 +212,58 @@ nav button:active{transform:scale(.98)}
   header h1{font-size:1.8rem;letter-spacing:.08em}
 }
 
+
+/* 置中放大标题、刘海屏安全区与底部评分按钮 */
+@viewport{viewport-fit:cover}
+header{
+  position:sticky;
+  top:0;
+  min-height:calc(92px + env(safe-area-inset-top, 0px));
+  padding-top:calc(18px + env(safe-area-inset-top, 0px));
+  padding-bottom:16px;
+  justify-content:center;
+}
+header h1{
+  position:absolute;
+  left:50%;
+  top:calc(50% + env(safe-area-inset-top, 0px)/2);
+  transform:translate(-50%,-50%);
+  width:max-content;
+  max-width:calc(100% - 150px);
+  white-space:nowrap;
+  text-align:center;
+  font-size:clamp(2.1rem,7.2vw,3.1rem);
+  letter-spacing:.12em;
+  line-height:1.18;
+}
+.header-actions{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:2}
+#backgroundRating{
+  left:50%;
+  right:auto;
+  bottom:calc(18px + env(safe-area-inset-bottom, 0px));
+  transform:translateX(-50%);
+  gap:20px;
+  padding:10px 18px;
+  border-radius:999px;
+  background:rgba(5,10,20,.62);
+  border:1px solid rgba(255,255,255,.38);
+  box-shadow:0 8px 28px rgba(0,0,0,.32);
+}
+#backgroundRating button{
+  width:68px;
+  height:64px;
+  font-size:2.15rem;
+  border-radius:50%;
+  background:rgba(30,45,70,.78);
+}
+#backgroundRating button.chosen{transform:scale(1.12)}
+@media(max-width:420px){
+  header{min-height:calc(88px + env(safe-area-inset-top, 0px));padding-left:8px;padding-right:8px}
+  header h1{font-size:clamp(1.95rem,8vw,2.45rem);max-width:calc(100% - 112px);letter-spacing:.08em}
+  .header-actions{right:9px;gap:6px}
+  #backgroundRating{gap:18px;padding:9px 16px}
+  #backgroundRating button{width:64px;height:60px;font-size:2rem}
+}
 </style>
 </head>
 <body data-theme="dark">
@@ -629,7 +681,7 @@ document.getElementById('searchInput').addEventListener('input',renderCurrent);
 document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
 document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
 
-/* 背景轮换、双击切换与图片偏好权重 */
+/* 背景轮换、亚洲写真来源筛选、双击切换与图片偏好权重 */
 (()=>{
  const layer=document.getElementById('dynamicBackground');
  if(!layer)return;
@@ -638,7 +690,8 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
  const likeBtn=document.getElementById('backgroundLike');
  const dislikeBtn=document.getElementById('backgroundDislike');
  let busy=false,lastSite='',pendingSite='',queue=[];
- let currentImageKey='',currentSite='';
+ let currentImageKey='',currentImageSource='',currentSite='';
+ let rotationToken=0,pendingRotationToken=0;
  const readMap=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(_){return {};}};
  let imageVotes=readMap('backgroundImageVotes');
  let siteScores=readMap('backgroundSiteScores');
@@ -661,6 +714,10 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   for(let i=0;i<items.length;i++){roll-=weights[i];if(roll<=0)return items[i];}
   return items[items.length-1];
  }
+ function isAsianSource(siteUrl,source){
+  const text=(String(siteUrl||'')+' '+String(source||'')).toLowerCase();
+  return /(?:asian|asia|chinese|japanese|korean|taiwan(?:ese)?|vietnam(?:ese)?|thai|philippin|indonesian|malaysian|singaporean|hong.?kong|xiuren|buondua|jkf|jvid|aimeizz|cute.?asians|girlph|nekocosplay|mitaku|buondua\.net|jkf\.net|jvid\.com|cute-asians\.com|girlph\.com|aimeizz\.com|xiurenlu\.com|mitaku\.net|nekocosplay\.net|cosluna\.com)/i.test(text);
+ }
  function updateRatingButtons(){
   if(!controls)return;
   controls.style.display=currentImageKey?'flex':'none';
@@ -678,21 +735,40 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   saveRatings();
   updateRatingButtons();
  }
+ function deleteCurrentCache(source,siteUrl){
+  try{
+   if(window.AndroidBridge&&AndroidBridge.deleteCachedBackgroundImage&&/^https?:/i.test(source))AndroidBridge.deleteCachedBackgroundImage(source,siteUrl||'');
+   if(window.DesktopBridge&&DesktopBridge.deleteBackgroundImage&&/^data:image\//i.test(source))DesktopBridge.deleteBackgroundImage(source);
+  }catch(_){}
+ }
  if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
- if(dislikeBtn)dislikeBtn.addEventListener('click',()=>rateCurrent(-1));
+ if(dislikeBtn)dislikeBtn.addEventListener('click',()=>{
+  if(!currentImageKey)return;
+  const source=currentImageSource,site=currentSite;
+  rateCurrent(-1);
+  deleteCurrentCache(source,site);
+  currentImageKey='';currentImageSource='';currentSite='';
+  layer.style.backgroundImage='none';
+  updateRatingButtons();
+  busy=false;
+  rotate(true);
+ });
  function looksLikePhotoAsset(source){
   return !/(?:avatar|logo|icon|sprite|banner|emoji|badge|button|qrcode|favicon|placeholder|loading|tracking|pixel)(?:[._/?=-]|$)/i.test(String(source||''));
  }
- function showImage(source,siteUrl){
+ function showImage(source,siteUrl,token){
   return new Promise(resolve=>{
-   if(!source||!looksLikePhotoAsset(source)){resolve(false);return;}
+   if(!source||!looksLikePhotoAsset(source)||!isAsianSource(siteUrl,source)||(token!==undefined&&token!==rotationToken)){resolve(false);return;}
+   const key=imageKey(source);
+   if(Number(imageVotes[key]||0)===-1){resolve(false);return;}
    const img=new Image();
    img.onload=()=>{
+    if(token!==undefined&&token!==rotationToken){resolve(false);return;}
     const ratio=img.naturalWidth/Math.max(1,img.naturalHeight);
     const valid=img.naturalWidth>=1000&&img.naturalHeight>=650&&ratio>1.18;
     if(!valid){resolve(false);return;}
     layer.style.backgroundImage='url("'+source.replace(/["\\]/g,'\\$&')+'")';
-    currentImageKey=imageKey(source);currentSite=siteUrl||'';
+    currentImageKey=key;currentImageSource=source;currentSite=siteUrl||'';
     if(cacheSettingEnabled()){
      if(window.AndroidBridge&&AndroidBridge.cacheBackgroundImage&&/^https?:/i.test(source))AndroidBridge.cacheBackgroundImage(source,siteUrl||'');
      if(window.DesktopBridge&&DesktopBridge.saveBackgroundImage&&/^data:image\//i.test(source))DesktopBridge.saveBackgroundImage(source);
@@ -703,7 +779,7 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
    img.src=source;
   });
  }
- const getSites=()=>sites.filter(x=>x[2]==='adult'&&/^https?:/i.test(x[1]));
+ const getSites=()=>sites.filter(x=>x[2]==='adult'&&/^https?:/i.test(x[1])&&isAsianSource(x[1],''));
  function siteOrder(){
   let pool=getSites().slice();
   const ordered=[];
@@ -715,59 +791,67 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   }
   return ordered;
  }
- async function rotate(){
-  if(busy||!bridge)return;
+ async function rotate(force=false){
+  if((busy&&!force)||!bridge)return;
+  const token=++rotationToken;
   busy=true;
   const ordered=siteOrder();
   for(const site of ordered){
+   if(token!==rotationToken)return;
    lastSite=site[1];
    try{
     if(bridge.fetchBackgroundImage){
      const data=await bridge.fetchBackgroundImage(site[1]);
-     if(data&&await showImage(data,site[1])){busy=false;return;}
+     if(token!==rotationToken)return;
+     if(data&&await showImage(data,site[1],token)){if(token===rotationToken)busy=false;return;}
     }else if(bridge.fetchImageCandidates){
      const items=await bridge.fetchImageCandidates(site[1]);
+     if(token!==rotationToken)return;
      if(Array.isArray(items)){
       const candidates=items.filter(x=>typeof x==='string'&&/^https?:\/\//i.test(x));
       while(candidates.length){
+       if(token!==rotationToken)return;
        const url=weightedPick(candidates,x=>Number(imageVotes[imageKey(x)]||0));
        if(!url)break;
        candidates.splice(candidates.indexOf(url),1);
-       if(await showImage(url,site[1])){busy=false;return;}
+       if(await showImage(url,site[1],token)){if(token===rotationToken)busy=false;return;}
       }
      }
     }else if(bridge.requestImageCandidates){
-     pendingSite=site[1];bridge.requestImageCandidates(site[1],String(Date.now()));return;
+     pendingSite=site[1];pendingRotationToken=token;
+     bridge.requestImageCandidates(site[1],String(Date.now()));return;
     }
    }catch(_){}
   }
-  busy=false;
+  if(token===rotationToken)busy=false;
  }
  window.__bgCandidates=async(id,json)=>{
+  const token=pendingRotationToken;
+  if(token!==rotationToken)return;
   try{
    const items=JSON.parse(json||'[]');
    const candidates=(Array.isArray(items)?items:[]).filter(x=>typeof x==='string'&&/^https?:\/\//i.test(x));
    while(candidates.length){
+    if(token!==rotationToken)return;
     const url=weightedPick(candidates,x=>Number(imageVotes[imageKey(x)]||0));
     if(!url)break;
     candidates.splice(candidates.indexOf(url),1);
-    if(await showImage(url,pendingSite)){busy=false;return;}
+    if(await showImage(url,pendingSite,token)){if(token===rotationToken)busy=false;return;}
    }
   }catch(_){}
-  busy=false;
+  if(token===rotationToken)busy=false;
  };
- /* 仅页面空白处双击切换，滚动手势不再触发换图。 */
  const isBlankArea=target=>!!(target&&target.closest)&&!target.closest('button,a,input,textarea,select,iframe,.card,table,form,header,nav,#globalPreview,#backgroundRating');
  let lastTap=null;
  document.addEventListener('pointerup',event=>{
   if(!isBlankArea(event.target))return;
   const now=Date.now(),point={x:event.clientX,y:event.clientY,time:now};
   if(lastTap&&now-lastTap.time<380&&Math.hypot(point.x-lastTap.x,point.y-lastTap.y)<48){
-   lastTap=null;rotate();
+   lastTap=null;rotate(true);
   }else lastTap=point;
  },{passive:true});
  rotate();
- setInterval(rotate,20000);
+ setInterval(()=>rotate(),5000);
 })();
 </script>
 </body>
