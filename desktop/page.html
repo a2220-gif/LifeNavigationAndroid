@@ -93,10 +93,16 @@ header{position:sticky;}
 [data-theme="light"] .menu-heading{color:#64748b;}
 [data-theme="light"] .menu-item{background:#eaf1fc;color:#29466f;border-color:#d2def0;}
 [data-theme="light"] .menu-item.selected{background:#3979ee;color:#fff;border-color:#3979ee;}
+
+#backgroundRating{position:fixed;right:18px;bottom:22px;z-index:15;display:none;gap:10px;align-items:center;padding:7px 9px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(8,14,25,.38);backdrop-filter:blur(5px)}
+#backgroundRating button{width:46px;height:42px;border:1px solid rgba(255,255,255,.24);border-radius:999px;background:rgba(20,32,52,.62);color:white;font-size:1.45rem;line-height:1}
+#backgroundRating button.chosen{background:rgba(62,105,170,.9);border-color:#9fc3ff;transform:scale(1.06)}
+body{touch-action:pan-y pinch-zoom}
 </style>
 </head>
 <body data-theme="dark">
 <div id="dynamicBackground" aria-hidden="true"></div>
+<div id="backgroundRating" aria-label="背景图片偏好"><button id="backgroundLike" type="button" title="喜欢这张背景图" aria-label="喜欢">❤️</button><button id="backgroundDislike" type="button" title="不喜欢这张背景图" aria-label="不喜欢">💔</button></div>
 <header>
   <h1>生活导航</h1>
   <div class="header-actions">
@@ -509,73 +515,139 @@ document.getElementById('searchInput').addEventListener('input',renderCurrent);
 document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
 document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
 
-/* COS写真背景：桌面端只接受横版人物写真，20秒轮换 */
+/* 背景轮换、双击切换与图片偏好权重 */
 (()=>{
  const layer=document.getElementById('dynamicBackground');
  if(!layer)return;
  const bridge=window.DesktopBridge||window.AndroidBridge;
- let busy=false,lastSite='',lastImage='';
- const getSites=()=>sites.filter(x=>x[2]==='adult'&&/^https?:/i.test(x[1]));
- function nextSite(){
-  const all=getSites();if(!all.length)return null;
-  const pool=all.filter(x=>x[1]!==lastSite);
-  const chosen=(pool.length?pool:all)[Math.floor(Math.random()*(pool.length?pool:all).length)];
-  lastSite=chosen[1];return chosen;
- }
- function displayImage(source){
-  if(!source||source===lastImage){busy=false;return;}
-  const img=new Image();
-  img.onload=()=>{
-   if(img.naturalWidth<260||img.naturalHeight<180||img.naturalWidth/img.naturalHeight<=1.18){busy=false;return;}
-   layer.style.backgroundImage='url("'+source.replace(/["\\]/g,'\\$&')+'")';
-   lastImage=source;
-   if(cacheSettingEnabled()&&window.DesktopBridge&&DesktopBridge.saveBackgroundImage)DesktopBridge.saveBackgroundImage(source);
-   busy=false;
-  };
-  img.onerror=()=>{busy=false;};
-  img.src=source;
- }
- function rotate(){
-  if(busy||!bridge)return;
-  const site=nextSite();if(!site)return;
-  busy=true;
-  if(bridge.fetchBackgroundImage){
-   bridge.fetchBackgroundImage(site[1]).then(data=>{
-    if(data)displayImage(data);else busy=false;
-   }).catch(()=>{busy=false;});
-  }else if(bridge.requestImageCandidates){
-   bridge.requestImageCandidates(site[1],String(Date.now()));
-  }else busy=false;
- }
- window.__bgCandidates=(id,json)=>{
-  try{
-   const urls=JSON.parse(json||'[]');
-   const url=Array.isArray(urls)?urls.find(x=>typeof x==='string'&&/^https?:\/\//i.test(x)&&x!==lastImage):null;
-   if(url)displayImage(url);else busy=false;
-  }catch(e){busy=false;}
- };
- // 仅在页面空白背景处上滑切换；不响应卡片、预览框及交互控件。
- const isBlankArea=target=>{
-  if(!target||!target.closest)return false;
-  return !target.closest('button,a,input,textarea,select,iframe,.card,table,form,header,nav,#globalPreview');
- };
- let touchStart=null,lastWheelAt=0;
- document.addEventListener('touchstart',event=>{
-  if(event.touches.length!==1||!isBlankArea(event.target)){touchStart=null;return;}
-  const t=event.touches[0];touchStart={x:t.clientX,y:t.clientY};
- },{passive:true});
- document.addEventListener('touchend',event=>{
-  if(!touchStart||!isBlankArea(event.target)){touchStart=null;return;}
-  const t=event.changedTouches[0];
-  const dx=t.clientX-touchStart.x,dy=t.clientY-touchStart.y;
-  touchStart=null;
-  if(dy < -55 && Math.abs(dx)<100)rotate();
- },{passive:true});
- // 桌面端使用鼠标滚轮向上作为等效操作。
- document.addEventListener('wheel',event=>{
-  if(event.deltaY < -35 && isBlankArea(event.target) && Date.now()-lastWheelAt>700){
-   lastWheelAt=Date.now();rotate();
+ const controls=document.getElementById('backgroundRating');
+ const likeBtn=document.getElementById('backgroundLike');
+ const dislikeBtn=document.getElementById('backgroundDislike');
+ let busy=false,lastSite='',pendingSite='',queue=[];
+ let currentImageKey='',currentSite='';
+ const readMap=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(_){return {};}};
+ let imageVotes=readMap('backgroundImageVotes');
+ let siteScores=readMap('backgroundSiteScores');
+ const saveRatings=()=>{localStorage.setItem('backgroundImageVotes',JSON.stringify(imageVotes));localStorage.setItem('backgroundSiteScores',JSON.stringify(siteScores));};
+ const clamp=(n,min,max)=>Math.max(min,Math.min(max,Number(n)||0));
+ function imageKey(source){
+  if(/^data:image\//i.test(source)){
+   let h=2166136261;
+   for(let i=0;i<source.length;i++){h^=source.charCodeAt(i);h=Math.imul(h,16777619);}
+   return 'data:'+((h>>>0).toString(16));
   }
+  return 'url:'+source;
+ }
+ function weightFor(score){return Math.pow(2,clamp(score,-3,3));}
+ function weightedPick(items,scoreOf){
+  if(!items.length)return null;
+  const weights=items.map(x=>weightFor(scoreOf(x)));
+  const total=weights.reduce((a,b)=>a+b,0);
+  let roll=Math.random()*total;
+  for(let i=0;i<items.length;i++){roll-=weights[i];if(roll<=0)return items[i];}
+  return items[items.length-1];
+ }
+ function updateRatingButtons(){
+  if(!controls)return;
+  controls.style.display=currentImageKey?'flex':'none';
+  const vote=Number(imageVotes[currentImageKey]||0);
+  if(likeBtn)likeBtn.classList.toggle('chosen',vote===1);
+  if(dislikeBtn)dislikeBtn.classList.toggle('chosen',vote===-1);
+ }
+ function rateCurrent(value){
+  if(!currentImageKey)return;
+  const old=Number(imageVotes[currentImageKey]||0);
+  if(old===value)return;
+  const next=clamp((Number(siteScores[currentSite]||0)-old+value),-20,20);
+  imageVotes[currentImageKey]=value;
+  siteScores[currentSite]=next;
+  saveRatings();
+  updateRatingButtons();
+ }
+ if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
+ if(dislikeBtn)dislikeBtn.addEventListener('click',()=>rateCurrent(-1));
+ function showImage(source,siteUrl){
+  return new Promise(resolve=>{
+   if(!source){resolve(false);return;}
+   const img=new Image();
+   img.onload=()=>{
+    const ratio=img.naturalWidth/Math.max(1,img.naturalHeight);
+    const valid=img.naturalWidth>=260&&img.naturalHeight>=180&&ratio>1.18;
+    if(!valid){resolve(false);return;}
+    layer.style.backgroundImage='url("'+source.replace(/["\\]/g,'\\$&')+'")';
+    currentImageKey=imageKey(source);currentSite=siteUrl||'';
+    if(cacheSettingEnabled()){
+     if(window.AndroidBridge&&AndroidBridge.cacheBackgroundImage&&/^https?:/i.test(source))AndroidBridge.cacheBackgroundImage(source,siteUrl||'');
+     if(window.DesktopBridge&&DesktopBridge.saveBackgroundImage&&/^data:image\//i.test(source))DesktopBridge.saveBackgroundImage(source);
+    }
+    updateRatingButtons();resolve(true);
+   };
+   img.onerror=()=>resolve(false);
+   img.src=source;
+  });
+ }
+ const getSites=()=>sites.filter(x=>x[2]==='adult'&&/^https?:/i.test(x[1]));
+ function siteOrder(){
+  let pool=getSites().slice();
+  const ordered=[];
+  while(pool.length){
+   const options=pool.filter(x=>x[1]!==lastSite);
+   const chosen=weightedPick(options.length?options:pool,x=>Number(siteScores[x[1]]||0));
+   if(!chosen)break;
+   ordered.push(chosen);pool=pool.filter(x=>x[1]!==chosen[1]);
+  }
+  return ordered;
+ }
+ async function rotate(){
+  if(busy||!bridge)return;
+  busy=true;
+  const ordered=siteOrder();
+  for(const site of ordered){
+   lastSite=site[1];
+   try{
+    if(bridge.fetchBackgroundImage){
+     const data=await bridge.fetchBackgroundImage(site[1]);
+     if(data&&await showImage(data,site[1])){busy=false;return;}
+    }else if(bridge.fetchImageCandidates){
+     const items=await bridge.fetchImageCandidates(site[1]);
+     if(Array.isArray(items)){
+      const candidates=items.filter(x=>typeof x==='string'&&/^https?:\/\//i.test(x));
+      while(candidates.length){
+       const url=weightedPick(candidates,x=>Number(imageVotes[imageKey(x)]||0));
+       if(!url)break;
+       candidates.splice(candidates.indexOf(url),1);
+       if(await showImage(url,site[1])){busy=false;return;}
+      }
+     }
+    }else if(bridge.requestImageCandidates){
+     pendingSite=site[1];bridge.requestImageCandidates(site[1],String(Date.now()));return;
+    }
+   }catch(_){}
+  }
+  busy=false;
+ }
+ window.__bgCandidates=async(id,json)=>{
+  try{
+   const items=JSON.parse(json||'[]');
+   const candidates=(Array.isArray(items)?items:[]).filter(x=>typeof x==='string'&&/^https?:\/\//i.test(x));
+   while(candidates.length){
+    const url=weightedPick(candidates,x=>Number(imageVotes[imageKey(x)]||0));
+    if(!url)break;
+    candidates.splice(candidates.indexOf(url),1);
+    if(await showImage(url,pendingSite)){busy=false;return;}
+   }
+  }catch(_){}
+  busy=false;
+ };
+ /* 仅页面空白处双击切换，滚动手势不再触发换图。 */
+ const isBlankArea=target=>!!(target&&target.closest)&&!target.closest('button,a,input,textarea,select,iframe,.card,table,form,header,nav,#globalPreview,#backgroundRating');
+ let lastTap=null;
+ document.addEventListener('pointerup',event=>{
+  if(!isBlankArea(event.target))return;
+  const now=Date.now(),point={x:event.clientX,y:event.clientY,time:now};
+  if(lastTap&&now-lastTap.time<380&&Math.hypot(point.x-lastTap.x,point.y-lastTap.y)<48){
+   lastTap=null;rotate();
+  }else lastTap=point;
  },{passive:true});
  rotate();
  setInterval(rotate,20000);
