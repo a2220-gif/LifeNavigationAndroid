@@ -18,6 +18,8 @@ function createWindow() {
     }
   });
   win.loadFile(path.join(__dirname, 'page.html'));
+  // Start maximized so the responsive desktop layout fills the screen.
+  win.maximize();
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://') || url.startsWith('http://')) shell.openExternal(url);
     return { action: 'deny' };
