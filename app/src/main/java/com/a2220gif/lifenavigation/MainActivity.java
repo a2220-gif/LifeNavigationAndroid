@@ -44,19 +44,25 @@ public class MainActivity extends Activity {
   Pattern attr=Pattern.compile("([\\w:-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))");
   Pattern tags=Pattern.compile("<(?:img|source|meta|link)\\b[^>]*>",Pattern.CASE_INSENSITIVE);
   Matcher tag=tags.matcher(html);
-  while(tag.find()&&found.size()<30){
+  while(tag.find()&&found.size()<120){
    String raw=tag.group();java.util.Map<String,String> a=new java.util.HashMap<>();Matcher m=attr.matcher(raw);
    while(m.find()){String v=m.group(2)!=null?m.group(2):(m.group(3)!=null?m.group(3):m.group(4));a.put(m.group(1).toLowerCase(),v);}
    ArrayList<String> values=new ArrayList<>();
-   for(String k:new String[]{"data-src","data-original","data-lazy-src","data-url","src","content","href"})if(a.containsKey(k))values.add(a.get(k));
+   for(String k:new String[]{"data-src","data-original","data-original-src","data-lazy-src","data-lazy","data-url","data-image","data-img","data-echo","data-cfsrc","data-ks-lazyload","data-actualsrc","data-zoom-image","data-flickity-lazyload","src","content","href"})if(a.containsKey(k))values.add(a.get(k));
    String meta=(a.getOrDefault("property","")+" "+a.getOrDefault("name","")+" "+a.getOrDefault("rel","")).toLowerCase();
-   if(!(meta.contains("image")||raw.toLowerCase().startsWith("<img")||raw.toLowerCase().startsWith("<source")))continue;
-   if(a.containsKey("srcset")){String[] parts=a.get("srcset").split(",");for(String part:parts){String[] bits=part.trim().split("\\s+");if(bits.length>0)values.add(bits[0]);}}
+   String lower=raw.toLowerCase();boolean imageTag=lower.startsWith("<img")||lower.startsWith("<source");
+   if(!(imageTag||meta.contains("image")))continue;
+   for(String key:new String[]{"srcset","data-srcset"})if(a.containsKey(key)){
+    for(String part:a.get(key).split(",")){String[] bits=part.trim().split("\\s+");if(bits.length>0)values.add(bits[0]);}
+   }
    for(String v:values)addImageCandidate(found,pageUrl,v);
   }
-  Matcher css=Pattern.compile("background-image\\s*:\\s*url\\(([^)]+)\\)",Pattern.CASE_INSENSITIVE).matcher(html);
-  while(css.find()&&found.size()<30){String v=css.group(1).trim();if(v.length()>1&&((v.startsWith("\"")&&v.endsWith("\""))||(v.startsWith("'")&&v.endsWith("'"))))v=v.substring(1,v.length()-1);addImageCandidate(found,pageUrl,v);}
-  JSONArray out=new JSONArray();for(String v:found){out.put(v);if(out.length()>=30)break;}return out;
+  Matcher css=Pattern.compile("background(?:-image)?\\s*:[^;{}]{0,240}?url\\(\\s*(['\"]?)(.*?)\\1\\s*\\)",Pattern.CASE_INSENSITIVE).matcher(html);
+  while(css.find()&&found.size()<120)addImageCandidate(found,pageUrl,css.group(2));
+  String scripts=html.replace("\\/","/");
+  Matcher jsonImages=Pattern.compile("(?i)[\"']([^\"'\\s<>]{8,500}\\.(?:jpe?g|png|webp|gif|avif)(?:\\?[^\"'\\s<>]*)?)[\"']").matcher(scripts);
+  while(jsonImages.find()&&found.size()<120)addImageCandidate(found,pageUrl,jsonImages.group(1));
+  JSONArray out=new JSONArray();for(String v:found){out.put(v);if(out.length()>=120)break;}return out;
  }
  private void addImageCandidate(Set<String> found,String pageUrl,String value){
   if(value==null)return;String v=value.trim().replace("&amp;","&");
@@ -73,7 +79,7 @@ public class MainActivity extends Activity {
     int status=c.getResponseCode();String type=c.getContentType();
     if(status>=200&&status<300&&type!=null&&type.toLowerCase().contains("html")){
      InputStream in=c.getInputStream();BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"));StringBuilder html=new StringBuilder();String line;
-     while((line=reader.readLine())!=null&&html.length()<1500000)html.append(line).append('\n');reader.close();images=extractImages(html.toString(),c.getURL().toString());
+     while((line=reader.readLine())!=null&&html.length()<3000000)html.append(line).append('\n');reader.close();images=extractImages(html.toString(),c.getURL().toString());
     }
    }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
    final String json=images.toString();
