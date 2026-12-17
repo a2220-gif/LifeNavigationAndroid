@@ -858,7 +858,7 @@ if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
     if(token!==rotationToken)return;
     const site=result.site;if(!site)continue;lastSite=site[1];
     if(result.data&&await showImage(result.data,site[1],token)){if(token===rotationToken)busy=false;return;}
-    const candidates=(Array.isArray(result.items)?result.items:[]).filter(x=>typeof x==='string'&&/^https?:\\/\\//i.test(x));
+    const candidates=(Array.isArray(result.items)?result.items:[]).filter(x=>typeof x==='string'&&/^https?:\/\//i.test(x));
     while(candidates.length){
      if(token!==rotationToken)return;
      const url=weightedPick(candidates,x=>Number(imageVotes[imageKey(x)]||0));
