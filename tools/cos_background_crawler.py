@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fetch a small rotating set of openly licensed cosplay/costume backgrounds from Wikimedia Commons.
+# Also builds both distributables after each scheduled refresh.
 
 Only public-domain, CC0, CC BY 4.0 and CC BY-SA 4.0 files are eligible.
 The crawler does not log in, bypass access controls, or scrape adult-site galleries.
