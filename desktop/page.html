@@ -264,7 +264,7 @@ header h1{
   #backgroundRating{gap:18px;padding:9px 16px}
   #backgroundRating button{width:64px;height:60px;font-size:2rem}
 }
-</style>
+#refreshToggle{font-size:1.25rem;font-weight:800}</style>
 </head>
 <body data-theme="dark">
 <div id="dynamicBackground" aria-hidden="true"></div>
@@ -273,6 +273,7 @@ header h1{
   <h1>生活导航</h1>
   <div class="header-actions">
     <button id="themeToggle" aria-label="切换主题">🌙</button>
+    <button id="refreshToggle" type="button" aria-label="刷新" title="刷新">↻</button>
     <button id="menuToggle" aria-label="打开菜单" aria-expanded="false">☰</button>
   </div>
   <div id="appMenu" class="app-menu" hidden>
@@ -441,7 +442,7 @@ function watchPreview(frame,row,url){
    const wrap=row.querySelector('.auto-preview');if(wrap)wrap.classList.add('preview-failed');frame.style.display='none';
    const note=row.querySelector('.preview-note');if(note)note.textContent='预览暂不可用';
    reorderPreviewRows(row.parentElement);
-  },15000);
+  },10000);
  };
  const observer=new IntersectionObserver(entries=>{
   if(entries.some(e=>e.isIntersecting)){start();observer.disconnect();}
@@ -563,7 +564,7 @@ const appTranslations={
  '简体中文':'简体中文','搜索写真网站名称或网址…':'Search photo sites by name or URL…',
  'COS写真 18+':'COS Photos 18+','COS 写真 18+':'COS Photos 18+','COS写真':'COS Photos','COS 写真':'COS Photos','网站名称：':'Website name:',
  '链接：':'URL:','新增':'Add','打开网站':'Open website','预览':'Preview',
- '★ 已收藏':'★ Saved','☆ 收藏':'☆ Save','删除':'Delete','正在自动加载预览…':'Loading preview…',
+ '★ 已收藏':'★ Saved','☆ 收藏':'☆ Save','删除':'Delete','正在自动加载预览…':'Loading preview…','刷新':'Refresh',
  '预览暂不可用':'Preview unavailable','预览已加载':'Preview loaded','数据仓库':'Data Warehouse',
  '文件保存在本机应用中，离线也可查看。卸载应用前请先备份文件。':'Files are stored on this device and available offline. Back up files before uninstalling.',
  '＋ 添加文件':'＋ Add files','搜索文件名称…':'Search file names…',
@@ -616,6 +617,7 @@ function updateImageCacheControls(){
 }
 function initAppMenu(){
  const menu=document.getElementById('appMenu'),toggle=document.getElementById('menuToggle');
+ document.getElementById('refreshToggle').addEventListener('click',()=>window.location.reload());
  toggle.addEventListener('click',()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));});
  document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!toggle.contains(e.target)){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}});
@@ -771,7 +773,7 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
     currentImageKey=key;currentImageSource=source;currentSite=siteUrl||'';
     if(cacheSettingEnabled()){
      if(window.AndroidBridge&&AndroidBridge.cacheBackgroundImage&&/^https?:/i.test(source))AndroidBridge.cacheBackgroundImage(source,siteUrl||'');
-     if(window.DesktopBridge&&DesktopBridge.saveBackgroundImage&&/^data:image\//i.test(source))DesktopBridge.saveBackgroundImage(source);
+     if(window.DesktopBridge&&DesktopBridge.saveBackgroundImage&&/^data:image\//i.test(source))DesktopBridge.saveBackgroundImage(source,siteUrl||'asian-photo-cache');
     }
     updateRatingButtons();resolve(true);
    };
@@ -795,6 +797,21 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   if((busy&&!force)||!bridge)return;
   const token=++rotationToken;
   busy=true;
+  try{
+   if(bridge.getCachedBackgroundImages){
+    let cached=bridge.getCachedBackgroundImages();
+    if(cached&&typeof cached.then==='function')cached=await cached;
+    if(typeof cached==='string')cached=JSON.parse(cached||'[]');
+    const pool=(Array.isArray(cached)?cached:[]).filter(x=>x&&typeof x.source==='string'&&x.source.startsWith('data:image/'));
+    while(pool.length){
+     if(token!==rotationToken)return;
+     const entry=weightedPick(pool,x=>Number(imageVotes[imageKey(x.source)]||0));
+     if(!entry)break;
+     pool.splice(pool.indexOf(entry),1);
+     if(await showImage(entry.source,entry.siteUrl||'asian-photo-cache',token)){if(token===rotationToken)busy=false;return;}
+    }
+   }
+  }catch(_){}
   const ordered=siteOrder();
   for(const site of ordered){
    if(token!==rotationToken)return;
