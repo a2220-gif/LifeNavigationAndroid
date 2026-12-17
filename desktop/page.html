@@ -452,10 +452,20 @@ function removeDuplicateSites(rows){
 }
 function loadData(){
  const stored=localStorage.getItem('siteData');
- let rows;
- if(stored){try{rows=JSON.parse(stored);}catch(e){console.warn('存储内容错误',e);rows=[...defaultData];}}
- else rows=[...defaultData];
- if(localStorage.getItem('siteImportVersion')!=='20261217-v1'){
+ let rows=[];
+ if(stored){
+  try{
+   const parsed=JSON.parse(stored);
+   rows=Array.isArray(parsed)?parsed.filter(row=>Array.isArray(row)&&row.length>=2):[];
+  }catch(e){console.warn('存储内容错误，恢复默认网站名单',e);}
+ }
+ // 本地名单意外变为空或损坏时，自动恢复内置名单和首次导入的网址。
+ if(rows.length===0){
+  const additions=importedSiteSeeds.map(([name,url])=>[name,url,classifySiteCategory(name,url)]);
+  rows=removeDuplicateSites([...defaultData,...additions]);
+  localStorage.setItem('siteImportVersion','20261217-v1');
+  localStorage.setItem('siteDataRecovered','20261217-v1');
+ }else if(localStorage.getItem('siteImportVersion')!=='20261217-v1'){
   const additions=importedSiteSeeds.map(([name,url])=>[name,url,classifySiteCategory(name,url)]);
   rows=removeDuplicateSites([...rows,...additions]);
   localStorage.setItem('siteImportVersion','20261217-v1');
