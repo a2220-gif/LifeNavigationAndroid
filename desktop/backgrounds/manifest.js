@@ -1,0 +1,1 @@
+window.LIFE_NAV_BACKGROUND_MANIFEST = [];
