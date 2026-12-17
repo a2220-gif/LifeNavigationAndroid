@@ -472,31 +472,54 @@ function normalizeSiteRows(rows){
   return [name,url,category];
  }).filter(Boolean);
 }
+const SITE_DATA_IMPORT_VERSION='20261218-v2';
+function siteSeedRows(){
+ const imported=importedSiteSeeds.map(([name,url])=>[name,url,classifySiteCategory(name,url)]);
+ return normalizeSiteRows([...defaultData,...imported]);
+}
 function loadData(){
  const stored=localStorage.getItem('siteData');
  let rows=[];
- if(stored){
+ if(stored!==null){
   try{
    const parsed=JSON.parse(stored);
-   rows=Array.isArray(parsed)?normalizeSiteRows(parsed):[];
-  }catch(e){console.warn('存储内容错误，恢复默认网站名单',e);}
+   if(Array.isArray(parsed))rows=normalizeSiteRows(parsed);
+   else localStorage.setItem('siteDataCorruptBackup',stored);
+  }catch(e){
+   localStorage.setItem('siteDataCorruptBackup',stored);
+   console.warn('存储内容错误，已保留损坏数据副本并恢复网站名单',e);
+  }
  }
- // 兼容旧版本只有“名称、网址”两列的数据，补齐分类，避免列表被分类筛选隐藏。
- if(rows.length===0){
-  const additions=importedSiteSeeds.map(([name,url])=>[name,url,classifySiteCategory(name,url)]);
-  rows=normalizeSiteRows([...defaultData,...additions]);
-  localStorage.setItem('siteImportVersion','20261217-v1');
-  localStorage.setItem('siteDataRecovered','20261217-v1');
- }else if(localStorage.getItem('siteImportVersion')!=='20261217-v1'){
-  const additions=importedSiteSeeds.map(([name,url])=>[name,url,classifySiteCategory(name,url)]);
-  rows=normalizeSiteRows([...rows,...additions]);
-  localStorage.setItem('siteImportVersion','20261217-v1');
+ const currentVersion=localStorage.getItem('siteImportVersion');
+ // 提升导入版本后，将内置清单与本机已有清单合并。已有网址优先，保留自定义名称和分类。
+ if(rows.length===0||currentVersion!==SITE_DATA_IMPORT_VERSION){
+  if(stored!==null&&rows.length>0&&currentVersion!==SITE_DATA_IMPORT_VERSION){
+   localStorage.setItem('siteDataBefore20261218',JSON.stringify(rows));
+  }
+  rows=removeDuplicateSites(normalizeSiteRows([...rows,...siteSeedRows()]));
+  localStorage.setItem('siteImportVersion',SITE_DATA_IMPORT_VERSION);
+  localStorage.setItem('siteDataRecovered',SITE_DATA_IMPORT_VERSION);
  }
  rows=removeDuplicateSites(normalizeSiteRows(rows));
  localStorage.setItem('siteData',JSON.stringify(rows));
  return rows;
 }
-function saveData(){sites=removeDuplicateSites(sites);localStorage.setItem('siteData',JSON.stringify(sites));}
+function saveData(){
+ sites=removeDuplicateSites(normalizeSiteRows(sites));
+ const next=JSON.stringify(sites);
+ const previous=localStorage.getItem('siteData');
+ if(previous&&previous!==next){
+  try{
+   const parsed=JSON.parse(previous);
+   if(Array.isArray(parsed)&&parsed.length){
+    localStorage.setItem('siteDataBackup',JSON.stringify(parsed));
+   }
+  }catch(_){
+   localStorage.setItem('siteDataCorruptBackup',previous);
+  }
+ }
+ localStorage.setItem('siteData',next);
+}
 
 /* ===================== 渲染 ===================== */
 let favorites=JSON.parse(localStorage.getItem('siteFavorites')||'[]');
@@ -952,11 +975,14 @@ if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
   const c=readConfig();if(!c.url||!c.token)throw new Error('缺少连接信息');
   setStatus('正在连接私人服务器…');
   const health=await fetch(c.url+'/api/health');if(!health.ok)throw new Error('服务器无法访问，请检查电脑开机及 Tailscale 连接');
-  const remoteSites=(await request('/api/sites')).sites||[];
-  const localSites=Array.isArray(sites)?sites:[];
-  const byUrl=new Map();for(const row of [...remoteSites,...localSites])if(Array.isArray(row)&&row.length>=2){const key=String(row[1]).toLowerCase().replace(/\/$/,'');if(!byUrl.has(key))byUrl.set(key,row);}
-  const merged=[...byUrl.values()];sites=merged;localStorage.setItem('siteData',JSON.stringify(merged));if(typeof renderAdult==='function')renderAdult();if(typeof renderNormal==='function')renderNormal();
-  await request('/api/sites',{method:'PUT',body:JSON.stringify({sites:merged})});
+  const remotePayload=await request('/api/sites');
+  if(!Array.isArray(remotePayload.sites))throw new Error('电脑服务器网站数据格式异常，已停止同步以保护现有数据');
+  const remoteSites=normalizeSiteRows(remotePayload.sites);
+  const localSites=normalizeSiteRows(Array.isArray(sites)?sites:[]);
+  const merged=removeDuplicateSites(normalizeSiteRows([...localSites,...remoteSites]));
+  sites=merged;
+  saveData();
+  if(typeof renderAdult==='function')renderAdult();if(typeof renderNormal==='function')renderNormal();
   const remote=(await request('/api/files')).files||[];
   const local=await warehouseTx('readonly',st=>st.getAll());
   const remoteIds=new Set(remote.map(f=>f.id));
