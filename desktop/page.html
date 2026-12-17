@@ -63,9 +63,18 @@ tbody tr{padding:16px}
 @media(min-width:1200px){tbody{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){nav,main,header{padding-left:14px;padding-right:14px}}
 
+
+#dynamicBackground{position:fixed;inset:0;z-index:-1;background:#090f1d center center/cover no-repeat;pointer-events:none;transition:background-image .5s ease}
+#dynamicBackground:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,20,.78),rgba(5,10,20,.64) 48%,rgba(5,10,20,.84))}
+body{position:relative;isolation:isolate;background:transparent!important}
+header,nav,main{position:relative}
+@media(max-width:700px){#dynamicBackground{background-position:center center;background-size:cover}#dynamicBackground:after{background:linear-gradient(180deg,rgba(5,10,20,.8),rgba(5,10,20,.68) 50%,rgba(5,10,20,.86))}}
+@media(min-width:701px){#dynamicBackground{background-position:center center;background-size:cover}#dynamicBackground:after{background:linear-gradient(90deg,rgba(5,10,20,.76),rgba(5,10,20,.58) 50%,rgba(5,10,20,.76))}}
+
 </style>
 </head>
 <body data-theme="dark">
+<div id="dynamicBackground" aria-hidden="true"></div>
 <header>
   <h1>生活导航</h1>
   <button id="themeToggle">🌙</button>
@@ -365,6 +374,48 @@ document.getElementById('themeToggle').addEventListener('click',toggleTheme);
 document.getElementById('searchInput').addEventListener('input',renderCurrent);
 document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
 document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
+
+/* COS写真背景：仅从18+分类公开页面提取图片，20秒轮换 */
+(()=>{
+ const layer=document.getElementById('dynamicBackground');
+ if(!layer)return;
+ const bridge=window.DesktopBridge||window.AndroidBridge;
+ let busy=false,lastSite='',lastImage='',queue=[],attempt=0;
+ const getSites=()=>sites.filter(x=>x[2]==='adult'&&/^https?:/i.test(x[1]));
+ function nextSite(){
+  const all=getSites();if(!all.length)return null;
+  const pool=all.filter(x=>x[1]!==lastSite);
+  const chosen=(pool.length?pool:all)[Math.floor(Math.random()*(pool.length?pool:all).length)];
+  lastSite=chosen[1];return chosen;
+ }
+ function tryNext(){
+  if(!queue.length){busy=false;return;}
+  const url=queue.shift();
+  if(url===lastImage&&queue.length){tryNext();return;}
+  busy=true;
+  const img=new Image();img.referrerPolicy='no-referrer';
+  img.onload=()=>{if(img.naturalWidth<80||img.naturalHeight<80){tryNext();return;}layer.style.backgroundImage='url("'+url.replace(/["\\]/g,'\\$&')+'")';lastImage=url;busy=false;};
+  img.onerror=()=>tryNext();
+  img.src=url;
+ }
+ window.__bgCandidates=(id,json)=>{
+  try{const items=JSON.parse(json||'[]');queue=(Array.isArray(items)?items:[]).filter(x=>typeof x==='string'&&/^https?:\/\//i.test(x)&&x!==lastImage);tryNext();}
+  catch(e){busy=false;}
+ };
+ function rotate(){
+  if(busy||!bridge)return;
+  const site=nextSite();if(!site)return;
+  busy=true;attempt++;
+  try{
+   if(bridge.fetchImageCandidates)bridge.fetchImageCandidates(site[1]).then(items=>{if(Array.isArray(items)){queue=items.filter(x=>typeof x==='string'&&x!==lastImage);tryNext();}else busy=false;}).catch(()=>{busy=false;});
+   else if(bridge.requestImageCandidates)bridge.requestImageCandidates(site[1],String(Date.now()));
+   else busy=false;
+  }catch(e){busy=false;}
+ }
+ rotate();
+ setInterval(rotate,20000);
+})();
+
 </script>
 </body>
 </html>
