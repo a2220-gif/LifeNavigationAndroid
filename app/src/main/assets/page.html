@@ -32,7 +32,7 @@ tbody tr:hover{border-color:#5b8fe5;transform:translateY(-1px)}td{display:block;
 #globalPreview{position:fixed;inset:0 0 auto;height:55vh;background:#101a2b;border-bottom:1px solid var(--line);display:none;flex-direction:column;padding:10px;z-index:99}
 #globalPreview .closeBtn{font-size:1.5rem;text-align:right;color:white}.previewFrame{flex:1;border:0}
 [data-theme="light"]{color-scheme:light;--bg:#f2f5fb;--panel:#fff;--text:#1c2940;--muted:#64748b;--line:#d8e0ee}
-[data-theme="light"] body{background:radial-gradient(ellipse at 50% -20%,#dce9ff 0,transparent 48%),#f2f5fb;color:#1c2940}
+body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 0,transparent 48%),#f2f5fb;color:#1c2940}
 [data-theme="light"] header{background:rgba(245,248,255,.94)}
 [data-theme="light"] .card{background:#fff;border-color:#d8e0ee;box-shadow:0 10px 28px #20385a12}
 [data-theme="light"] nav button,[data-theme="light"] .filterBtn{background:#fff;color:#52627b;border-color:#d8e0ee}
@@ -290,6 +290,7 @@ function downloadCurrent(){
 }
 
 /* ===================== 给过滤按钮绑定点击事件 ===================== */
+document.getElementById('themeToggle').addEventListener('click',toggleTheme);
 document.getElementById('searchInput').addEventListener('input',renderCurrent);
 document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
 document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
