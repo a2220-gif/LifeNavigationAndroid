@@ -16,6 +16,15 @@ ipcMain.handle('background:save-image', async (_event, dataUrl) => {
   const duplicate=fs.existsSync(dir)&&fs.readdirSync(dir).some(name=>name.startsWith(hash+'.'));if(!duplicate){const target=path.join(dir,hash+ext);fs.writeFileSync(target,bytes,{flag:'wx'});}return true;
  }catch(_){return false;}
 });
+ipcMain.handle('background:delete-image', async (_event, dataUrl) => {
+ try {
+  const match=/^data:(image\/(?:jpeg|png|webp|gif|avif|bmp));base64,([A-Za-z0-9+/=]+)$/i.exec(String(dataUrl||''));if(!match)return false;
+  const bytes=Buffer.from(match[2],'base64');if(!bytes.length||bytes.length>5*1024*1024)return false;
+  const hash=crypto.createHash('sha256').update(bytes).digest('hex');const dir=imageCacheDir();if(!fs.existsSync(dir))return true;
+  for(const name of fs.readdirSync(dir))if(name.startsWith(hash+'.'))fs.unlinkSync(path.join(dir,name));
+  return true;
+ }catch(_){return false;}
+});
 ipcMain.handle('background:open-cache', async () => {
  try {const dir=imageCacheDir();fs.mkdirSync(dir,{recursive:true});await shell.openPath(dir);return true;}catch(_){return false;}
 });
