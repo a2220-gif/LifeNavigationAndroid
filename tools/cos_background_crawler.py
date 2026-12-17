@@ -19,7 +19,7 @@ MAX_IMAGES = 10
 MAX_BYTES = 450 * 1024
 MIN_WIDTH, MIN_HEIGHT = 1000, 600
 BLOCKED = re.compile(r"\b(nude|nudity|porn|pornographic|erotic|sexually explicit|sexual content|xxx)\b", re.I)
-SEARCH_TERMS = ["cosplay costume photography", "cosplay convention costume", "fantasy costume portrait"]
+SEARCH_TERMS = ["cosplay", "cosplay costume", "costume photography"]
 
 def request(url: str, accept: str = "*/*") -> tuple[bytes, str]:
     req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
@@ -31,14 +31,15 @@ def plain(meta: dict, key: str) -> str:
     return re.sub(r"<[^>]+>", "", str(meta.get(key, {}).get("value", ""))).strip()
 
 def allowed_license(meta: dict) -> bool:
-    name = plain(meta, "LicenseShortName").lower()
+    name = plain(meta, "LicenseShortName").lower().replace("-", " ")
     url = plain(meta, "LicenseUrl").lower()
-    if any(x in name for x in ("noncommercial", "no derivatives", "nd", "nc")):
+    if any(x in name for x in ("noncommercial", "no derivatives", "nc", "nd")):
         return False
-    return (
-        "public domain" in name or "cc0" in name or
-        ("cc by 4.0" in name and "creativecommons.org/licenses/by/4.0" in url) or
-        ("cc by-sa 4.0" in name and "creativecommons.org/licenses/by-sa/4.0" in url)
+    if "public domain" in name or "cc0" in name:
+        return True
+    return "cc by" in name and (
+        "creativecommons.org/licenses/by/" in url or
+        "creativecommons.org/licenses/by-sa/" in url
     )
 
 def main() -> None:
