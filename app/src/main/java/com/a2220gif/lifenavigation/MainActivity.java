@@ -1,5 +1,5 @@
-package com.a2220gif.lifenavigation;
 
+package com.a2220gif.lifenavigation;
 import android.app.Activity;
 import android.webkit.JavascriptInterface;
 import android.util.Base64;
@@ -12,149 +12,80 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
-    private WebView webView;
-    private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
-    private byte[] pendingDownloadBytes;
-    private String pendingDownloadName;
-    private String pendingDownloadMime;
+ private WebView webView;
+ private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
+ private byte[] pendingDownloadBytes;
+ private String pendingDownloadName,pendingDownloadMime;
+ private final ExecutorService backgroundExecutor=Executors.newSingleThreadExecutor();
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        webView = new WebView(this);
-        setContentView(webView);
-
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
-        settings.setSupportMultipleWindows(true);
-        settings.setJavaScriptCanOpenWindowsAutomatically(true);
-        settings.setLoadsImagesAutomatically(true);
-        settings.setLoadWithOverviewMode(true);
-        settings.setUseWideViewPort(true);
-
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                String scheme = uri.getScheme();
-                if ("http".equals(scheme) || "https".equals(scheme)) {
-                    view.loadUrl(uri.toString());
-                    return true;
-                }
-                return false;
-            }
-        });
-
-        webView.addJavascriptInterface(new Object() {
-            @JavascriptInterface
-            public void saveFile(String name, String mime, String base64) {
-                try {
-                    pendingDownloadName = name;
-                    pendingDownloadMime = mime;
-                    pendingDownloadBytes = Base64.decode(base64, Base64.DEFAULT);
-                    runOnUiThread(() -> {
-                        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                        intent.addCategory(Intent.CATEGORY_OPENABLE);
-                        intent.setType(pendingDownloadMime == null || pendingDownloadMime.isEmpty() ? "application/octet-stream" : pendingDownloadMime);
-                        intent.putExtra(Intent.EXTRA_TITLE, pendingDownloadName);
-                        startActivityForResult(intent, 2026);
-                    });
-                } catch (Exception e) {
-                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "准备下载失败", android.widget.Toast.LENGTH_SHORT).show());
-                }
-            }
-        }, "AndroidBridge");
-
-        webView.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onShowFileChooser(WebView view, android.webkit.ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if (fileChooserCallback != null) fileChooserCallback.onReceiveValue(null);
-                fileChooserCallback = callback;
-                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                startActivityForResult(Intent.createChooser(intent, "选择要保存的文件"), 2025);
-                return true;
-            }
-            @Override
-            public boolean onCreateWindow(WebView view, boolean isDialog,
-                                          boolean isUserGesture, android.os.Message resultMsg) {
-                WebView popup = new WebView(MainActivity.this);
-                popup.setWebViewClient(new WebViewClient() {
-                    @Override
-                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
-                        openExternal(request.getUrl());
-                        return true;
-                    }
-                    @Override
-                    public void onPageStarted(WebView v, String url, android.graphics.Bitmap favicon) {
-                        if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
-                            openExternal(Uri.parse(url));
-                        }
-                    }
-                });
-                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
-                transport.setWebView(popup);
-                resultMsg.sendToTarget();
-                return true;
-            }
-        });
-
-        if (savedInstanceState == null) {
-            webView.loadUrl("file:///android_asset/page.html");
-        } else {
-            webView.restoreState(savedInstanceState);
-        }
+ private JSONArray extractImages(String html,String pageUrl){
+  Set<String> found=new LinkedHashSet<>();
+  Matcher tags=Pattern.compile("<img\\b[^>]*>",Pattern.CASE_INSENSITIVE).matcher(html);
+  Pattern attr=Pattern.compile("([\\w:-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))");
+  while(tags.find()&&found.size()<18){
+   java.util.Map<String,String> a=new java.util.HashMap<>();Matcher m=attr.matcher(tags.group());
+   while(m.find()){String v=m.group(2)!=null?m.group(2):(m.group(3)!=null?m.group(3):m.group(4));a.put(m.group(1).toLowerCase(),v);}
+   ArrayList<String> values=new ArrayList<>();
+   for(String k:new String[]{"data-src","data-original","data-lazy-src","src"})if(a.containsKey(k))values.add(a.get(k));
+   if(a.containsKey("srcset")){String[] parts=a.get("srcset").split(",");if(parts.length>0)values.add(parts[parts.length-1].trim().split("\\s+")[0]);}
+   for(String v:values){if(v==null||v.isEmpty()||v.startsWith("data:")||v.startsWith("blob:"))continue;try{URL u=new URL(new URL(pageUrl),v);if("https".equalsIgnoreCase(u.getProtocol())||"http".equalsIgnoreCase(u.getProtocol()))found.add(u.toString());}catch(Exception ignored){}if(found.size()>=18)break;}
+  }
+  JSONArray out=new JSONArray();for(String v:found)out.put(v);return out;
+ }
+ private void fetchImages(String pageUrl,String requestId){
+  backgroundExecutor.execute(()->{
+   JSONArray images=new JSONArray();HttpURLConnection c=null;
+   try{
+    URL u=new URL(pageUrl);if(!"https".equalsIgnoreCase(u.getProtocol())&&!"http".equalsIgnoreCase(u.getProtocol()))throw new Exception("Unsupported");
+    c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(7000);c.setReadTimeout(7000);c.setInstanceFollowRedirects(true);
+    c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");c.setRequestProperty("Accept","text/html,application/xhtml+xml");
+    int status=c.getResponseCode();String type=c.getContentType();
+    if(status>=200&&status<300&&type!=null&&type.toLowerCase().contains("html")){
+     InputStream in=c.getInputStream();BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"));StringBuilder html=new StringBuilder();String line;
+     while((line=reader.readLine())!=null&&html.length()<1500000)html.append(line).append('\n');reader.close();images=extractImages(html.toString(),c.getURL().toString());
     }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 2025 && fileChooserCallback != null) {
-            Uri[] results = null;
-            if (resultCode == RESULT_OK && data != null) {
-                if (data.getClipData() != null) {
-                    int count = data.getClipData().getItemCount();
-                    results = new Uri[count];
-                    for (int i = 0; i < count; i++) results[i] = data.getClipData().getItemAt(i).getUri();
-                } else if (data.getData() != null) results = new Uri[]{data.getData()};
-            }
-            fileChooserCallback.onReceiveValue(results);
-            fileChooserCallback = null;
-        } else if (requestCode == 2026) {
-            if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingDownloadBytes != null) {
-                try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
-                    if (out != null) out.write(pendingDownloadBytes);
-                    android.widget.Toast.makeText(this, "文件已保存", android.widget.Toast.LENGTH_SHORT).show();
-                } catch (Exception e) {
-                    android.widget.Toast.makeText(this, "保存失败", android.widget.Toast.LENGTH_SHORT).show();
-                }
-            }
-            pendingDownloadBytes = null;
-        }
-    }
-
-    private void openExternal(Uri uri) {
-        try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
-            startActivity(intent);
-        } catch (Exception ignored) { }
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        if (webView != null) webView.saveState(outState);
-        super.onSaveInstanceState(outState);
-    }
+   }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
+   final String json=images.toString();
+   runOnUiThread(()->{if(webView!=null){String id=requestId.replaceAll("[^a-zA-Z0-9_-]","");webView.evaluateJavascript("window.__bgCandidates&&window.__bgCandidates('"+id+"',"+JSONObject.quote(json)+");",null);}});
+  });
+ }
+ @Override protected void onCreate(Bundle state){
+  super.onCreate(state);webView=new WebView(this);setContentView(webView);WebSettings s=webView.getSettings();
+  s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setDatabaseEnabled(true);s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(true);s.setLoadsImagesAutomatically(true);s.setLoadWithOverviewMode(true);s.setUseWideViewPort(true);
+  webView.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();String scheme=u.getScheme();if("http".equals(scheme)||"https".equals(scheme)){v.loadUrl(u.toString());return true;}return false;}});
+  webView.addJavascriptInterface(new Object(){
+   @JavascriptInterface public void saveFile(String name,String mime,String base64){try{pendingDownloadName=name;pendingDownloadMime=mime;pendingDownloadBytes=Base64.decode(base64,Base64.DEFAULT);runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(pendingDownloadMime==null||pendingDownloadMime.isEmpty()?"application/octet-stream":pendingDownloadMime);i.putExtra(Intent.EXTRA_TITLE,pendingDownloadName);startActivityForResult(i,2026);});}catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(MainActivity.this,"准备下载失败",android.widget.Toast.LENGTH_SHORT).show());}}
+   @JavascriptInterface public void requestImageCandidates(String url,String id){fetchImages(url,id);}
+  },"AndroidBridge");
+  webView.setWebChromeClient(new WebChromeClient(){
+   @Override public boolean onShowFileChooser(WebView v,android.webkit.ValueCallback<Uri[]> cb,FileChooserParams p){if(fileChooserCallback!=null)fileChooserCallback.onReceiveValue(null);fileChooserCallback=cb;Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(Intent.createChooser(i,"选择要保存的文件"),2025);return true;}
+   @Override public boolean onCreateWindow(WebView v,boolean dialog,boolean gesture,android.os.Message msg){WebView popup=new WebView(MainActivity.this);popup.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){openExternal(r.getUrl());return true;}@Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(url!=null&&(url.startsWith("http://")||url.startsWith("https://")))openExternal(Uri.parse(url));}});WebView.WebViewTransport t=(WebView.WebViewTransport)msg.obj;t.setWebView(popup);msg.sendToTarget();return true;}
+  });
+  if(state==null)webView.loadUrl("file:///android_asset/page.html");else webView.restoreState(state);
+ }
+ @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+  super.onActivityResult(requestCode,resultCode,data);
+  if(requestCode==2025&&fileChooserCallback!=null){Uri[] results=null;if(resultCode==RESULT_OK&&data!=null){if(data.getClipData()!=null){int n=data.getClipData().getItemCount();results=new Uri[n];for(int i=0;i<n;i++)results[i]=data.getClipData().getItemAt(i).getUri();}else if(data.getData()!=null)results=new Uri[]{data.getData()};}fileChooserCallback.onReceiveValue(results);fileChooserCallback=null;}
+  else if(requestCode==2026){if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null&&pendingDownloadBytes!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out!=null)out.write(pendingDownloadBytes);android.widget.Toast.makeText(this,"文件已保存",android.widget.Toast.LENGTH_SHORT).show();}catch(Exception e){android.widget.Toast.makeText(this,"保存失败",android.widget.Toast.LENGTH_SHORT).show();}}pendingDownloadBytes=null;}
+ }
+ private void openExternal(Uri uri){try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){}}
+ @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
+ @Override protected void onSaveInstanceState(Bundle out){if(webView!=null)webView.saveState(out);super.onSaveInstanceState(out);}
+ @Override protected void onDestroy(){backgroundExecutor.shutdownNow();super.onDestroy();}
 }
