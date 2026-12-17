@@ -809,10 +809,21 @@ if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
   }
   return ordered;
  }
+ const pendingCrawler=new Map();let crawlerRequestSeq=0;
+ function requestSiteCandidates(site,token){
+  if(!bridge.requestImageCandidates)return Promise.resolve({site,items:[]});
+  const id='bg-'+token+'-'+(++crawlerRequestSeq);
+  return new Promise(resolve=>{
+   const timer=setTimeout(()=>{pendingCrawler.delete(id);resolve({site,items:[]});},12000);
+   pendingCrawler.set(id,{site,resolve,timer});
+   try{bridge.requestImageCandidates(site[1],id);}catch(_){clearTimeout(timer);pendingCrawler.delete(id);resolve({site,items:[]});}
+  });
+ }
  async function rotate(force=false){
   if((busy&&!force)||!bridge)return;
-  const token=++rotationToken;
-  busy=true;
+  const token=++rotationToken;busy=true;
+  pendingCrawler.forEach(entry=>{clearTimeout(entry.timer);entry.resolve({site:entry.site,items:[]});});
+  pendingCrawler.clear();
   try{
    if(bridge.getCachedBackgroundImages){
     let cached=bridge.getCachedBackgroundImages();
@@ -822,57 +833,47 @@ if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
     while(pool.length){
      if(token!==rotationToken)return;
      const entry=weightedPick(pool,x=>Number(imageVotes[imageKey(x.source)]||0));
-     if(!entry)break;
-     pool.splice(pool.indexOf(entry),1);
+     if(!entry)break;pool.splice(pool.indexOf(entry),1);
      if(await showImage(entry.source,entry.siteUrl||'asian-photo-cache',token)){if(token===rotationToken)busy=false;return;}
     }
    }
   }catch(_){}
   const ordered=siteOrder();
-  for(const site of ordered){
+  const batchSize=4;
+  for(let i=0;i<ordered.length;i+=batchSize){
    if(token!==rotationToken)return;
-   lastSite=site[1];
+   const batch=ordered.slice(i,i+batchSize);
+   let results=[];
    try{
     if(bridge.fetchBackgroundImage){
-     const data=await bridge.fetchBackgroundImage(site[1]);
-     if(token!==rotationToken)return;
-     if(data&&await showImage(data,site[1],token)){if(token===rotationToken)busy=false;return;}
+     results=await Promise.all(batch.map(async site=>({site,data:await bridge.fetchBackgroundImage(site[1])})));
     }else if(bridge.fetchImageCandidates){
-     const items=await bridge.fetchImageCandidates(site[1]);
-     if(token!==rotationToken)return;
-     if(Array.isArray(items)){
-      const candidates=items.filter(x=>typeof x==='string'&&/^https?:\/\//i.test(x));
-      while(candidates.length){
-       if(token!==rotationToken)return;
-       const url=weightedPick(candidates,x=>Number(imageVotes[imageKey(x)]||0));
-       if(!url)break;
-       candidates.splice(candidates.indexOf(url),1);
-       if(await showImage(url,site[1],token)){if(token===rotationToken)busy=false;return;}
-      }
-     }
+     results=await Promise.all(batch.map(async site=>({site,items:await bridge.fetchImageCandidates(site[1])})));
     }else if(bridge.requestImageCandidates){
-     pendingSite=site[1];pendingRotationToken=token;
-     bridge.requestImageCandidates(site[1],String(Date.now()));return;
+     results=await Promise.all(batch.map(site=>requestSiteCandidates(site,token)));
     }
    }catch(_){}
+   if(token!==rotationToken)return;
+   for(const result of results){
+    if(token!==rotationToken)return;
+    const site=result.site;if(!site)continue;lastSite=site[1];
+    if(result.data&&await showImage(result.data,site[1],token)){if(token===rotationToken)busy=false;return;}
+    const candidates=(Array.isArray(result.items)?result.items:[]).filter(x=>typeof x==='string'&&/^https?:\\/\\//i.test(x));
+    while(candidates.length){
+     if(token!==rotationToken)return;
+     const url=weightedPick(candidates,x=>Number(imageVotes[imageKey(x)]||0));
+     if(!url)break;candidates.splice(candidates.indexOf(url),1);
+     if(await showImage(url,site[1],token)){if(token===rotationToken)busy=false;return;}
+    }
+   }
   }
   if(token===rotationToken)busy=false;
  }
- window.__bgCandidates=async(id,json)=>{
-  const token=pendingRotationToken;
-  if(token!==rotationToken)return;
-  try{
-   const items=JSON.parse(json||'[]');
-   const candidates=(Array.isArray(items)?items:[]).filter(x=>typeof x==='string'&&/^https?:\/\//i.test(x));
-   while(candidates.length){
-    if(token!==rotationToken)return;
-    const url=weightedPick(candidates,x=>Number(imageVotes[imageKey(x)]||0));
-    if(!url)break;
-    candidates.splice(candidates.indexOf(url),1);
-    if(await showImage(url,pendingSite,token)){if(token===rotationToken)busy=false;return;}
-   }
-  }catch(_){}
-  if(token===rotationToken)busy=false;
+ window.__bgCandidates=(id,json)=>{
+  const request=pendingCrawler.get(String(id));if(!request)return;
+  clearTimeout(request.timer);pendingCrawler.delete(String(id));
+  let items=[];try{items=JSON.parse(json||'[]');}catch(_){}
+  request.resolve({site:request.site,items:Array.isArray(items)?items:[]});
  };
  const isBlankArea=target=>!!target&&!target.closest('button,a,input,textarea,select,iframe,.site-actions,.site-title,.site-url,#globalPreview,#backgroundRating,.app-menu');
  let lastTap=null,lastManualSwitchAt=0;
