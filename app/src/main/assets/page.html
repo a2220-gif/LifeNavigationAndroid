@@ -277,6 +277,16 @@ nav button#tab-warehouse.active{background:rgba(20,105,102,.42)!important}
 [data-theme="light"] header{background:rgba(238,244,255,.16)!important}
 [data-theme="light"] nav button{background:rgba(245,248,255,.32)!important}
 [data-theme="light"] .card,[data-theme="light"] #listBox,[data-theme="light"] #warehouseSection,[data-theme="light"] tbody tr{background:rgba(248,250,255,.18)!important}
+/* Stronger background visibility */
+#dynamicBackground:after{background:rgba(5,10,20,0)!important}
+header{background:rgba(7,13,24,.08)!important;backdrop-filter:none!important;border-bottom-color:rgba(255,255,255,.06)!important}
+nav button{background:rgba(12,23,40,.12)!important;box-shadow:none!important;backdrop-filter:none!important}
+nav button.active{background:rgba(45,92,160,.30)!important;box-shadow:none!important}
+.card,#listBox,#warehouseSection,tbody tr{background:rgba(8,15,28,.07)!important;backdrop-filter:none!important;box-shadow:none!important;border-color:rgba(220,235,255,.18)!important}
+.site-actions button,.site-actions a{background:rgba(20,36,58,.22)!important;border-color:rgba(210,230,255,.20)!important}
+.auto-preview{background:rgba(8,15,28,.04)!important}
+.auto-preview.preview-failed{background:transparent!important;border-color:transparent!important}
+[data-theme="light"] .card,[data-theme="light"] #listBox,[data-theme="light"] #warehouseSection,[data-theme="light"] tbody tr{background:rgba(248,250,255,.08)!important}
 </style>
 </head>
 <body data-theme="dark">
@@ -746,11 +756,10 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   return items[items.length-1];
  }
  function isAsianSource(siteUrl,source){
-   const text=(String(siteUrl||'')+' '+String(source||'')).toLowerCase();
-   return /(?:asian|asia|chinese|japanese|korean|taiwan(?:ese)?|vietnam(?:ese)?|thai|philippin|indonesian|malaysian|singaporean|hong.?kong|xiuren|buondua|jkf|jvid|aimeizz|cute.?asians|girlph|nekocosplay|mitaku|cosplay|cosplayer|gravure|cosers|coswives|cosluna|cosplayscan|everia|shypetal|pixibb|foamgirl|misskon|kaizty|taotu|xiurenlu|asianpink)/i.test(text);
-  }catch(_){}
+ const text=(String(siteUrl||'')+' '+String(source||'')).toLowerCase();
+ return /(?:asian|asia|chinese|japanese|korean|taiwan(?:ese)?|vietnam(?:ese)?|thai|philippin|indonesian|malaysian|singaporean|hong.?kong|xiuren|buondua|jkf|jvid|aimeizz|cute.?asians|girlph|nekocosplay|mitaku|cosplay|cosplayer|gravure|cosers|coswives|cosluna|cosplayscan|everia|shypetal|pixibb|foamgirl|misskon|kaizty|taotu|xiurenlu|asianpink)/i.test(text);
  }
- if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
+if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
  if(dislikeBtn)dislikeBtn.addEventListener('click',()=>{
   if(!currentImageKey)return;
   const source=currentImageSource,site=currentSite;
@@ -865,11 +874,11 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   }catch(_){}
   if(token===rotationToken)busy=false;
  };
- const isBlankArea=target=>!!(target&&target.closest)&&!target.closest('button,a,input,textarea,select,iframe,.card,table,form,header,nav,#globalPreview,#backgroundRating');
+ const isBlankArea=target=>!!target&&!target.closest('button,a,input,textarea,select,iframe,.site-actions,.site-title,.site-url,.card,table,form,header,nav,#globalPreview,#backgroundRating,.app-menu');
  let lastTap=null,lastManualSwitchAt=0;
- const switchOnDoubleTap=event=>{if(!isBlankArea(event.target))return;const now=Date.now();if(now-lastManualSwitchAt<650)return;lastManualSwitchAt=now;lastTap=null;rotate(true);};
+ const switchOnDoubleTap=event=>{if(!isBlankArea(event.target))return;const now=Date.now();if(now-lastManualSwitchAt<700)return;lastManualSwitchAt=now;lastTap=null;rotate(true);};
  document.addEventListener('dblclick',switchOnDoubleTap,true);
- document.addEventListener('pointerup',event=>{if(!isBlankArea(event.target))return;const now=Date.now(),point={x:event.clientX,y:event.clientY,time:now};if(lastTap&&now-lastTap.time<450&&Math.hypot(point.x-lastTap.x,point.y-lastTap.y)<64)switchOnDoubleTap(event);else lastTap=point;},{passive:true});
+ document.addEventListener('pointerup',event=>{if(event.pointerType==='mouse'||!isBlankArea(event.target))return;const now=Date.now(),point={x:event.clientX,y:event.clientY,time:now};if(lastTap&&now-lastTap.time<500&&Math.hypot(point.x-lastTap.x,point.y-lastTap.y)<80)switchOnDoubleTap(event);else lastTap=point;},{passive:true});
  rotate();
  setInterval(()=>rotate(),5000);
 })();
