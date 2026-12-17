@@ -16,7 +16,7 @@ DESKTOP_DIR = ROOT / "desktop" / "backgrounds"
 API = "https://commons.wikimedia.org/w/api.php"
 USER_AGENT = "LifeNavigationBackgroundCrawler/1.0 (open-license background fetcher)"
 MAX_IMAGES = 10
-MAX_BYTES = 450 * 1024
+MAX_BYTES = 700 * 1024
 MIN_WIDTH, MIN_HEIGHT = 700, 420
 BLOCKED = re.compile(r"\b(nude|nudity|porn|pornographic|erotic|sexually explicit|sexual content|xxx)\b", re.I)
 SEARCH_TERMS = ["cosplay", "cosplay costume", "costume photography"]
@@ -58,7 +58,7 @@ def main() -> None:
             "generator": "search", "gsrnamespace": "6", "gsrlimit": "30",
             "gsrsearch": term,
             "prop": "imageinfo|categories",
-            "iiprop": "url|size|extmetadata", "iiurlwidth": "1600",
+            "iiprop": "url|size|extmetadata", "iiurlwidth": "1200",
             "cllimit": "30", "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist|Credit"
         }
         try:
