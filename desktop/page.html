@@ -922,7 +922,7 @@ if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
 (()=>{
  const panel=document.getElementById('privateSyncPanel');if(!panel)return;
  const $=id=>document.getElementById(id), status=$('syncStatus');
- const readConfig=()=>({url:(localStorage.getItem('privateSyncUrl')||'').replace(/\\/$/,''),token:localStorage.getItem('privateSyncToken')||''});
+ const readConfig=()=>({url:(localStorage.getItem('privateSyncUrl')||'').replace(/\/$/,''),token:localStorage.getItem('privateSyncToken')||''});
  const cfg=readConfig();$('syncServerUrl').value=cfg.url;$('syncServerToken').value=cfg.token;
  function setStatus(v){status.textContent=v;}
  async function getDesktopInfo(){
@@ -937,7 +937,7 @@ if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
  }
  $('privateSyncOpen').addEventListener('click',()=>{panel.style.display='block';getDesktopInfo();panel.scrollIntoView({behavior:'smooth',block:'center'});});
  $('syncClose').addEventListener('click',()=>panel.style.display='none');
- $('syncSaveConfig').addEventListener('click',()=>{const url=$('syncServerUrl').value.trim().replace(/\\/$/,'');const token=$('syncServerToken').value.trim();if(!/^https?:\\/\\//i.test(url)||!token){setStatus('请填写有效的服务器地址和密钥');return;}localStorage.setItem('privateSyncUrl',url);localStorage.setItem('privateSyncToken',token);setStatus('连接信息已保存在本设备');});
+ $('syncSaveConfig').addEventListener('click',()=>{const url=$('syncServerUrl').value.trim().replace(/\/$/,'');const token=$('syncServerToken').value.trim();if(!/^https?:\/\//i.test(url)||!token){setStatus('请填写有效的服务器地址和密钥');return;}localStorage.setItem('privateSyncUrl',url);localStorage.setItem('privateSyncToken',token);setStatus('连接信息已保存在本设备');});
  async function request(path,options={}){
   const c=readConfig();if(!c.url||!c.token)throw new Error('请先填写并保存服务器地址和密钥');
   const res=await fetch(c.url+path,{...options,headers:{'Authorization':'Bearer '+c.token,'Content-Type':'application/json',...(options.headers||{})}});
@@ -951,7 +951,7 @@ if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
   const health=await fetch(c.url+'/api/health');if(!health.ok)throw new Error('服务器无法访问，请检查电脑开机及 Tailscale 连接');
   const remoteSites=(await request('/api/sites')).sites||[];
   const localSites=Array.isArray(sites)?sites:[];
-  const byUrl=new Map();for(const row of [...remoteSites,...localSites])if(Array.isArray(row)&&row.length>=2){const key=String(row[1]).toLowerCase().replace(/\\/$/,'');if(!byUrl.has(key))byUrl.set(key,row);}
+  const byUrl=new Map();for(const row of [...remoteSites,...localSites])if(Array.isArray(row)&&row.length>=2){const key=String(row[1]).toLowerCase().replace(/\/$/,'');if(!byUrl.has(key))byUrl.set(key,row);}
   const merged=[...byUrl.values()];sites=merged;localStorage.setItem('siteData',JSON.stringify(merged));if(typeof renderAdult==='function')renderAdult();if(typeof renderNormal==='function')renderNormal();
   await request('/api/sites',{method:'PUT',body:JSON.stringify({sites:merged})});
   const remote=(await request('/api/files')).files||[];
