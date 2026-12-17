@@ -7,6 +7,8 @@
 <style>
 :root{color-scheme:dark;--bg:#090f1d;--panel:#111c30;--text:#e8eefc;--muted:#9aabc7;--line:#263653;--blue:#4f8cff;--gold:#f4c66a;--radius:18px}
 *{box-sizing:border-box}html{font-family:system-ui,-apple-system,"Noto Sans",Arial,sans-serif;background:var(--bg);color:var(--text)}
+#backgroundCredit{position:fixed;right:10px;bottom:8px;z-index:8;max-width:calc(100vw - 20px);padding:5px 8px;border-radius:9px;background:rgba(5,10,20,.58);color:#dce9ff;text-decoration:none;font-size:.65rem;line-height:1.3;backdrop-filter:blur(8px);display:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-theme="light"] #backgroundCredit{background:rgba(255,255,255,.78);color:#334155}
 body{margin:0;min-height:100vh;background:linear-gradient(rgba(9,15,29,.78),rgba(9,15,29,.86)),var(--bg-image,none),radial-gradient(ellipse at 50% -20%,#1b3765 0,transparent 48%),var(--bg);background-attachment:fixed,fixed,scroll,scroll;background-size:cover,cover,auto,auto;color:var(--text)}
 button,input{font:inherit}button{cursor:pointer}
 header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:calc(16px + env(safe-area-inset-top)) 18px 16px;background:rgba(9,15,29,.94);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
@@ -137,8 +139,12 @@ body[data-theme="light"]{background:linear-gradient(rgba(242,245,251,.78),rgba(2
     if(valid.length===1&&current===0)return;
     let next=Math.floor(Math.random()*valid.length);
     if(valid.length>1&&next===current)next=(next+1)%valid.length;
-    const item=valid[next],probe=new Image();
-    probe.onload=()=>{document.body.style.setProperty("--bg-image",'url("backgrounds/'+item.file+'")');current=next;document.body.dataset.backgroundSource=item.sourcePage||"";};
+    const item=valid[next],probe=new Image(),credit=document.getElementById("backgroundCredit");
+    probe.onload=()=>{
+      document.body.style.setProperty("--bg-image",'url("backgrounds/'+item.file+'")');
+      current=next;document.body.dataset.backgroundSource=item.sourcePage||"";
+      if(credit&&item.sourcePage){credit.href=item.sourcePage;credit.textContent="背景："+(item.artist||"作者未知")+" · "+(item.license||"许可信息");credit.style.display="block";}
+    };
     probe.src="backgrounds/"+item.file;
   }
   rotate();
@@ -354,5 +360,6 @@ document.getElementById('themeToggle').addEventListener('click',toggleTheme);
 document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
 document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
 </script>
+<a id="backgroundCredit" target="_blank" rel="noopener" aria-label="背景图片来源与许可"></a>
 </body>
 </html>
