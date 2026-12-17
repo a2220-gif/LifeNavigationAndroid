@@ -141,7 +141,7 @@ body[data-theme="light"]{background:linear-gradient(rgba(242,245,251,.78),rgba(2
 (function(){
   const items=Array.isArray(window.LIFE_NAV_BACKGROUND_MANIFEST)?window.LIFE_NAV_BACKGROUND_MANIFEST:[];
   if(!items.length)return;
-  const valid=items.filter(x=>x&&/^[a-f0-9]{64}\\.(?:jpg|jpeg|png|webp)$/i.test(x.file||""));
+  const valid=items.filter(x=>x&&/^[a-f0-9]{64}\.(?:jpg|jpeg|png|webp)$/i.test(x.file||""));
   if(!valid.length)return;
   let current=-1;
   function rotate(){
