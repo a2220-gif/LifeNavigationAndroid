@@ -107,7 +107,7 @@ public class MainActivity extends Activity {
      String key=hash.toString();File[] existing=dir.listFiles();String cachedName=key+ext;
      if(existing!=null)for(File f:existing)if(f.getName().startsWith(key+".")){cachedName=f.getName();break;}
      File out=new File(dir,cachedName);if(!out.exists())try(FileOutputStream stream=new FileOutputStream(out)){stream.write(data);}
-     getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString(imageUrl,cachedName).apply();
+     getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString(pageUrl,cachedName).apply();runOnUiThread(()->{if(webView!=null){String cached=getCachedSiteThumbnail(pageUrl);webView.evaluateJavascript("window.__siteThumbCached("+JSONObject.quote(pageUrl)+","+JSONObject.quote(cached)+");",null);}});
     }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}});
    }
    @JavascriptInterface public String getCachedBackgroundImages(){
@@ -126,6 +126,16 @@ public class MainActivity extends Activity {
      }
      return out.toString();
     }catch(Exception e){return "[]";}
+   }
+   @JavascriptInterface public String getCachedSiteThumbnail(String pageUrl){
+    try{
+     android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
+     String cachedName=prefs.getString(pageUrl,null);if(cachedName==null)return "";
+     File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File file=new File(new File(base,"图片缓存"),cachedName);
+     if(!file.isFile()||file.length()>5*1024*1024)return "";
+     String lower=cachedName.toLowerCase();String mime=lower.endsWith(".png")?"image/png":lower.endsWith(".webp")?"image/webp":lower.endsWith(".gif")?"image/gif":lower.endsWith(".avif")?"image/avif":"image/jpeg";
+     try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)return "";bytes.write(buf,0,n);}return "data:"+mime+";base64,"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);}
+    }catch(Exception ignored){return "";}
    }
    @JavascriptInterface public void deleteCachedBackgroundImage(String imageUrl,String pageUrl){
     backgroundExecutor.execute(()->{HttpURLConnection c=null;try{
