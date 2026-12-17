@@ -97,8 +97,9 @@ public class MainActivity extends Activity {
      while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length<16)return;
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
-     File dir=new File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES),"图片缓存");if(!dir.exists()&&!dir.mkdirs())return;
-     File out=new File(dir,hash.toString()+ext);if(out.exists())return;try(FileOutputStream stream=new FileOutputStream(out)){stream.write(data);}
+     File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File dir=new File(base,"图片缓存");if(!dir.exists()&&!dir.mkdirs())return;
+     String key=hash.toString();File[] existing=dir.listFiles();if(existing!=null)for(File f:existing)if(f.getName().startsWith(key+"."))return;
+     File out=new File(dir,key+ext);try(FileOutputStream stream=new FileOutputStream(out)){stream.write(data);}
     }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}});
    }
    @JavascriptInterface public void exportImageCache(){
