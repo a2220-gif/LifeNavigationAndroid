@@ -373,7 +373,7 @@ function cacheSettingEnabled(){return localStorage.getItem('imageCacheEnabled')!
 const appTranslations={
  '私房写真':'Private Photos','数据仓库':'Data Warehouse','设置':'Settings','语言 / Language':'Language',
  '简体中文':'简体中文','搜索写真网站名称或网址…':'Search photo sites by name or URL…',
- 'COS写真 18+':'COS Photos 18+','COS写真':'COS Photos','网站名称：':'Website name:',
+ 'COS写真 18+':'COS Photos 18+','COS 写真 18+':'COS Photos 18+','COS写真':'COS Photos','COS 写真':'COS Photos','网站名称：':'Website name:',
  '链接：':'URL:','新增':'Add','打开网站':'Open website','预览':'Preview',
  '★ 已收藏':'★ Saved','☆ 收藏':'☆ Save','删除':'Delete','正在自动加载预览…':'Loading preview…',
  '预览暂不可用':'Preview unavailable','预览已加载':'Preview loaded','数据仓库':'Data Warehouse',
@@ -413,7 +413,7 @@ function applyAppLanguage(){
  const nodes=[];while(walker.nextNode()){const n=walker.currentNode;if(!['SCRIPT','STYLE'].includes(n.parentElement?.tagName))nodes.push(n);}
  nodes.forEach(n=>{const v=appTranslate(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v;});
  document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>['placeholder','title','aria-label'].forEach(attr=>{if(el.hasAttribute(attr)){const v=appTranslate(el.getAttribute(attr));if(v!==el.getAttribute(attr))el.setAttribute(attr,v);}}));
- document.querySelectorAll('[data-menu-label]').forEach(el=>{el.textContent=appLanguage==='en'?(el.dataset.menuLabel==='settings'?'Settings':'Language'):(el.dataset.menuLabel==='settings'?'设置':'语言 / Language');});
+ document.querySelectorAll('[data-menu-label]').forEach(el=>{const label=appLanguage==='en'?(el.dataset.menuLabel==='settings'?'Settings':'Language'):(el.dataset.menuLabel==='settings'?'设置':'语言 / Language');if(el.textContent!==label)el.textContent=label;});
  document.getElementById('langZh')?.classList.toggle('selected',appLanguage==='zh');
  document.getElementById('langEn')?.classList.toggle('selected',appLanguage==='en');
  updateImageCacheControls();
@@ -421,8 +421,10 @@ function applyAppLanguage(){
 function updateImageCacheControls(){
  const toggle=document.getElementById('imageCacheToggle'),action=document.getElementById('imageCacheAction');
  if(!toggle||!action)return;
- toggle.textContent=appTranslate('图片缓存：'+(cacheSettingEnabled()?'开启':'关闭'));
- action.textContent=appTranslate(window.AndroidBridge?'导出图片缓存':'打开图片缓存文件夹');
+ const toggleLabel=appTranslate('图片缓存：'+(cacheSettingEnabled()?'开启':'关闭'));
+ const actionLabel=appTranslate(window.AndroidBridge?'导出图片缓存':'打开图片缓存文件夹');
+ if(toggle.textContent!==toggleLabel)toggle.textContent=toggleLabel;
+ if(action.textContent!==actionLabel)action.textContent=actionLabel;
 }
 function initAppMenu(){
  const menu=document.getElementById('appMenu'),toggle=document.getElementById('menuToggle');
@@ -458,6 +460,7 @@ tabPhotos.addEventListener('click',showPhotos);
 tabWarehouse.addEventListener('click',showWarehouse);
 showPhotos();
 updateImageCacheControls();
+initAppMenu();
 
 
 /* ===================== 数据仓库 ===================== */
