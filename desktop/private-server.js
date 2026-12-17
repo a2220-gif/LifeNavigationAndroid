@@ -87,16 +87,16 @@ function createPrivateServer({ app }) {
       return send(404, { error: '接口不存在' });
     } catch (e) { return send(400, { error: e.message || '请求处理失败' }); }
   });
-  server.listen(8765, '0.0.0.0');
-  const getInfo = () => {
-    const addresses = [];
-    for (const [name, list] of Object.entries(os.networkInterfaces())) {
-      for (const item of (list || [])) {
-        if (item.family === 'IPv4' && !item.internal && (/tailscale|100\./i.test(name) || item.address.startsWith('100.'))) addresses.push({ name, address: item.address });
-      }
+  const addresses = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+    for (const item of (list || [])) {
+      if (item.family === 'IPv4' && !item.internal && (/tailscale|100\\./i.test(name) || item.address.startsWith('100.'))) addresses.push({ name, address: item.address });
     }
-    return { port: 8765, token, root, addresses, status: server.listening ? 'running' : 'stopped' };
-  };
+  }
+  // Bind only to Tailscale; without it, keep the server local to this PC.
+  const bindAddress = addresses.length ? addresses[0].address : '127.0.0.1';
+  server.listen(8765, bindAddress);
+  const getInfo = () => ({ port: 8765, token, root, addresses, bindAddress, status: server.listening ? 'running' : 'stopped' });
   return { server, getInfo };
 }
 module.exports = { createPrivateServer };
