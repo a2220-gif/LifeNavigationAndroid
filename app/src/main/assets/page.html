@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>生活导航</title>
+<style>
+/* ===================== 主题变量 ===================== */
+:root{
+  --gap:1.2rem;--radius:.5rem;--transition:.2s ease;
+  --accent:#3B7DF8;--accent-light:#a7c8ff;
+  --bg-light:#f7f8fa;--bg-dark:#1e2127;
+  --fg-light:#222;--fg-dark:#ddd;
+  --border:#e1e4e8;--card-bg:#fff;--card-bg-dark:#25292e;
+  --badge-adult:#d33;--badge-normal:#999;
+}
+/* 切换主题 */
+[data-theme="dark"]{
+  --bg:var(--bg-dark);--fg:var(--fg-dark);
+  --card-bg:var(--card-bg-dark);
+  --border:rgba(255,255,255,.08);
+  --accent:var(--accent-light);
+}
+/* 复位 & 全局 */
+*,*::before,*::after{box-sizing:border-box}
+html{font-family:"Noto Sans","Helvetica Neue",Arial,Helvetica,sans-serif}
+body{margin:0;background:var(--bg);color:var(--fg);
+  display:flex;flex-direction:column;min-height:100vh}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+button{cursor:pointer;background:none;border:none;padding:0;font:inherit}
+/* 头部 */
+header{
+  background:linear-gradient(135deg,#3b8ef6,#3b7df6);
+  color:#fff;padding:var(--gap);
+  display:flex;align-items:center;justify-content:space-between
+}
+header h1{font-size:1.6rem;margin:0}
+header button{
+  background:rgba(255,255,255,.2);border-radius:50%;
+  width:2.4rem;height:2.4rem;font-size:1.2rem;color:#fff
+}
+header button:hover{background:rgba(255,255,255,.35)}
+/* 导航 */
+nav{display:flex;gap:.8rem;margin-top:.5rem}
+nav button{
+  background:var(--accent);color:#fff;border-radius:var(--radius);
+  padding:.5rem 1rem;font-weight:600
+}
+nav button.active{background:#222}
+/* 主体 */
+main{
+  flex:1;max-width:1240px;margin:auto;padding:var(--gap);
+  width:calc(100% - 2*var(--gap))
+}
+.card{
+  background:var(--card-bg);
+  border-radius:var(--radius);
+  box-shadow:0 1px 3px rgba(0,0,0,.05);
+  padding:var(--gap);margin-bottom:var(--gap)
+}
+/* 表单 */
+form{display:flex;gap:var(--gap)}
+form label{
+  flex:1 1 30%;display:flex;flex-direction:column;
+  font-size:.9rem;gap:.4rem
+}
+form input{
+  padding:.6rem .8rem;border:1px solid var(--border);
+  border-radius:var(--radius);font-size:1rem;background:transparent
+}
+form button{
+  background:var(--accent);color:#fff;border-radius:var(--radius);
+  padding:.6rem 1.2rem;font-weight:600
+}
+/* 导出按钮 */
+#exportBtn{
+  background:#555;color:#fff;border-radius:var(--radius);
+  padding:.6rem 1.2rem;font-weight:600
+}
+#exportBtn:hover{background:#444}
+/* 过滤按钮（成人/正常） */
+.filterBtn{
+  background:var(--accent);color:#fff;border-radius:var(--radius);
+  padding:.5rem 1rem;font-weight:600;margin-right:.4rem
+}
+.filterBtn.active{background:#222}
+/* 表格 */
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{background:rgba(255,255,255,.05);font-weight:600;padding:.8rem .6rem}
+tbody tr{transition:transform .2s}
+tbody tr:hover{transform:scale(1.01)}
+td{padding:.8rem .6rem;border-bottom:1px solid var(--border);
+   vertical-align:top;overflow:hidden}
+td a{color:var(--accent)}td a:hover{color:var(--accent)}
+.badge{
+  display:inline-block;background:var(--badge-normal);
+  color:#fff;font-size:.7rem;padding:.25rem .6rem;
+  border-radius:.3rem;margin-left:.4rem
+}
+.badge.adult{background:var(--badge-adult)}
+.preview-frame{
+  width:100%;height:500px;border:1px solid var(--border);
+  border-radius:.4rem;overflow:hidden;transform-origin:center;
+  transition:transform .2s
+}
+.delBtn{background:#d33;color:#fff;border:none;border-radius:.3rem;padding:.2rem .5rem;font-size:.8rem;margin-left:.4rem;cursor:pointer}
+.zoom-controls{
+  display:flex;gap:.3rem;justify-content:center;margin-top:.5rem}
+.zoom-controls button{
+  background:rgba(0,0,0,.1);font-size:.9rem;color:#fff;
+  padding:.3rem .6rem;border-radius:.3rem}
+.zoom-controls button:hover{background:rgba(0,0,0,.3)}
+/* 响应式 */
+@media (max-width:800px){
+  form{flex-direction:column}
+  td{font-size:.9rem}
+}
+/* 深色主题隐藏 */
+@media (prefers-color-scheme:dark){[data-theme="light"]{display:none}}
+@media (prefers-color-scheme:light){[data-theme="dark"]{display:none}}
+/* ==== Global Preview Container ==== */
+#globalPreview{
+  position:fixed;top:0;left:0;
+  width:100%;height:250px;
+  background:#fff;border-bottom:1px solid var(--border);
+  display:none;
+  flex-direction:column;
+  padding:10px;
+  box-shadow:0 2px 4px rgba(0,0,0,.1);
+  z-index:999;
+}
+#globalPreview .closeBtn{cursor:pointer;font-size:1.2rem;margin-left:auto;}
+#globalPreview .url{font-weight:bold;font-size:1.1rem;margin-bottom:5px;}
+#globalPreview .previewFrame{flex:1;border:none;}
+</style>
+</head>
+<body data-theme="light">
+<header>
+  <h1>生活导航</h1>
+  <button id="themeToggle">🌙</button>
+</header>
+<div id="globalPreview" style="display:none;">
+  <div class="closeBtn" onclick="document.getElementById('globalPreview').style.display='none'">×</div>
+  <div class="url" id="previewUrl"></div>
+  <iframe class="previewFrame" id="previewFrame" src="about:blank" style="width:100%; height:200px; border:none;"></iframe>
+</div>
+<nav>
+  <button id="tab-all" class="active">综合导航</button>
+  <button id="tab-photos">私房写真</button>
+</nav>
+<main>
+  <!-- 表单卡片 -->
+  <div id="formBox" class="card">
+    <form id="addForm" onsubmit="event.preventDefault(); addRow();">
+      <label>网站名称：
+        <input type="text" id="addName" placeholder="例如：CosplayTele" required>
+      </label>
+      <label>链接：
+        <input type="url" id="addURL" placeholder="https://cosplaytele.com/" required>
+      </label>
+      <label></label>
+      <button type="submit">新增</button>
+    </form>
+    <div id="filterContainer" style="display:flex;gap:1rem;margin-top:1.2rem;">
+      <button id="exportBtn" onclick="downloadCurrent()">导出为 HTML</button>
+    </div>
+  </div>
+  <!-- 列表卡片 -->
+  <div id="listBox" class="card">
+    <!-- 综合导航 -->
+    <table id="tableAll" style="display:block;">
+      <thead><tr><th>网站名称</th></tr></thead>
+      <tbody id="tbodyAll"></tbody>
+    </table>
+    <!-- 私房写真 -->
+    <div id="photosSection" style="display:none;">
+      <!-- 过滤按钮组 -->
+      <div style="display:flex;gap:1rem;margin-bottom:1rem;">
+        <button id="btnAdult" class="filterBtn active" data-view="adult">COS 写真 18+</button>
+        <button id="btnNormal" class="filterBtn" data-view="normal">COS 写真</button>
+      </div>
+      <!-- 成人站点表格（默认可见） -->
+      <table id="tableAdult" style="display:block;">
+        <thead><tr><th>链接 / 预览</th></tr></thead>
+        <tbody id="tbodyAdult"></tbody>
+      </table>
+      <!-- 正常站点表格（默认隐藏） -->
+      <table id="tableNormal" style="display:none;">
+        <thead><tr><th>链接 / 预览</th></tr></thead>
+        <tbody id="tbodyNormal"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<script>
+/* ===================== 数据 ===================== */
+const defaultData=[
+  /* COS 写真 18+ */
+  ["CosplayTele","https://cosplaytele.com/","adult"],
+  ["Everia","https://everia.club/","adult"],
+  ["MissKon","https://misskon.us/","adult"],
+  ["FoamGirl","https://foamgirl.net/cosplay","adult"],
+  ["Mitaku","https://mitaku.net/category/ero-cosplay/","adult"],
+  ["XXCosplay","https://xxcosplay.com/","adult"],
+  ["Simply Cosplay","https://www.simply-cosplay.com/","adult"],
+  ["Cup2D","https://cup2d.com/","adult"],
+  ["JJCOS","https://jjcos.com/","adult"],
+  ["LoveCutes","https://www.lovecutes.com/type/6/","adult"],
+  ["PixiBB","https://cosplay.pixibb.com/","adult"],
+  ["8SE","https://8se.me/photos/tag/cosplay","adult"],
+  ["Cosplay3X","https://cosplay3x.com/blog","adult"],
+  ["Cosblay","https://cosblay.com/category/cosplay","adult"],
+  ["Props&Ops","https://www.propsops.com/gallery/all/","adult"],
+  ["BuonDua","https://buondua.net/","adult"],
+  ["JKF","https://jkf.net/zh-hans/","adult"],
+  ["JVID","https://www.jvid.com/","adult"],
+  ["EroticBeauties","https://www.eroticbeauties.net/","adult"],
+  ["Nudefolio","https://nudefolio.com/","adult"],
+  ["Cute Asians","https://cute-asians.com/","adult"],
+  ["GirlPH","https://girlph.com/","adult"],
+  ["潮图集","https://www.chaotuji.com/cosplay/","adult"],
+  ["CoserHub","https://coserhub.cc/","adult"],
+  ["次元岛","https://ciyuandao.com/","adult"],
+  ["爱妹子 Aimeizz","https://www.aimeizz.com/","adult"],
+  ["秀人录 Xiurenlu","https://www.xiurenlu.com/","adult"],
+  ["Trrup","https://trrup.ssuu.uk/","adult"],
+  ["ShyPetal","https://www.shypetal.com/","adult"],
+  ["Cosluna","https://www.cosluna.com/","adult"],
+  ["Everia Club","https://www.everiaclub.com/","adult"],
+  ["NekoCosplay","https://nekocosplay.net/","adult"],
+  ["Xospic","https://xospic.com/","adult"],
+  ["18Cosplay","https://18cosplay.com/","adult"],
+  ["SEOUL 夜遊び","https://www.seoul-yoasobi.jp/adult-photo-books","adult"],
+  ["Korean Gravure Gallery","https://kgravure.vip/en/","adult"],
+  ["CosersLove","https://coserslove.com/en","adult"],
+  ["APQZ","https://www.apqz.com/ko","adult"],
+  ["CosplayScan","https://cosplayscan.asia/","adult"],
+  /* COS 写真 */
+  ["Animicos","https://animicos.com/","normal"],
+  ["CoserMCN","https://cosermcn.com/","normal"],
+  ["Flickr","https://www.flickr.com/","normal"],
+  ["Coser Wiki Hub","https://coserwikihub.com/en/sources/","normal"]
+];
+let sites=loadData();
+
+/* ===================== 本地存储 ===================== */
+function loadData(){
+  const s=localStorage.getItem('siteData');
+  if(s){try{return JSON.parse(s);}catch(e){console.warn('存储内容错误',e);}}
+  return [...defaultData];
+}
+function saveData(){localStorage.setItem('siteData',JSON.stringify(sites));}
+
+/* ===================== 渲染 ===================== */
+function renderAll(){
+  const tbody=document.getElementById('tbodyAll');
+  tbody.innerHTML='';
+  sites.sort((a,b)=>a[0].localeCompare(b[0]));
+  sites.forEach(([name,url,type])=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><a href="${url}" target="_blank" style="color:var(--accent);">${name}</a> <button type="button" class="delBtn" onclick="deleteRow('${name}')">删除</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+function renderAdult(){
+  const tbody=document.getElementById('tbodyAdult');
+  tbody.innerHTML='';
+  sites.filter(r=>r[2]==='adult')
+       .sort((a,b)=>a[0].localeCompare(b[0]))
+       .forEach(([name,url,type])=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="width:100%;"><a href="${url}" target="_blank" style="color:var(--accent);">${url}</a>
+  <button type="button" class="delBtn" onclick="deleteRow('${name}')">删除</button>
+  <br><iframe src="${url}" class="preview-frame"></iframe></td>`;
+    tbody.appendChild(tr);
+  });
+}
+function renderNormal(){
+  const tbody=document.getElementById('tbodyNormal');
+  tbody.innerHTML='';
+  sites.filter(r=>r[2]==='normal')
+       .sort((a,b)=>a[0].localeCompare(b[0]))
+       .forEach(([name,url,type])=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="width:100%;"><a href="${url}" target="_blank" style="color:var(--accent);">${url}</a>
+  <button type="button" class="delBtn" onclick="deleteRow('${name}')">删除</button>
+  <br><iframe src="${url}" class="preview-frame"></iframe></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+/* ===================== 新增行 ===================== */
+function addRow(){
+  const name=document.getElementById('addName').value.trim();
+  const url=document.getElementById('addURL').value.trim();
+  if(!name||!url){alert('请完整填写名称与链接');return;}
+  if(sites.some(r=>r[1]===url)){alert('链接已存在');return;}
+  sites.push([name,url,'normal']);
+  if(currentTab==='photos'){
+    renderNormal();renderAdult();
+  }else{
+    renderAll();
+  }
+  saveData();
+  document.getElementById('addName').value='';
+  document.getElementById('addURL').value='';
+}
+
+/* ===================== 主题切换 ===================== */
+function toggleTheme(){
+  const cur=document.body.getAttribute('data-theme')||'light';
+  const next=cur==='light'?'dark':'light';
+  document.body.setAttribute('data-theme',next);
+  localStorage.setItem('theme',next);
+  document.getElementById('themeToggle').textContent=next==='light'?'🌙':'☀️';
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  const th=localStorage.getItem('theme')||'light';
+  document.body.setAttribute('data-theme',th);
+  document.getElementById('themeToggle').textContent=th==='light'?'🌙':'☀️';
+});
+
+/* ===================== 视图切换（成人/正常） ===================== */
+function showView(view){
+  if(view==='adult'){
+    document.getElementById('tableAdult').style.display='block';
+    document.getElementById('tableNormal').style.display='none';
+    document.getElementById('btnAdult').classList.add('active');
+    document.getElementById('btnNormal').classList.remove('active');
+  }else{
+    document.getElementById('tableAdult').style.display='none';
+    document.getElementById('tableNormal').style.display='block';
+    document.getElementById('btnAdult').classList.remove('active');
+    document.getElementById('btnNormal').classList.add('active');
+  }
+}
+
+/* ===================== 全局预览控制 ===================== */
+function openPreview(url){
+  document.getElementById('globalPreview').style.display='block';
+  document.getElementById('previewUrl').textContent=url;
+  document.getElementById('previewFrame').src=url;
+}
+
+/* ===================== 选项卡 ===================== */
+const tabAll=document.getElementById('tab-all');
+const tabPhotos=document.getElementById('tab-photos');
+const formBox=document.getElementById('formBox');
+const listBox=document.getElementById('listBox');
+const photosSection=document.getElementById('photosSection');
+const tableAll=document.getElementById('tableAll');
+let currentTab='all';
+function showAll(){
+  currentTab='all';
+  tabAll.classList.add('active');tabPhotos.classList.remove('active');
+  formBox.style.display='block';
+  tableAll.style.display='block';
+  photosSection.style.display='none';
+  renderAll();
+}
+function showPhotos(){
+  currentTab='photos';
+  tabAll.classList.remove('active');tabPhotos.classList.add('active');
+  formBox.style.display='none';
+  tableAll.style.display='none';
+  photosSection.style.display='block';
+  renderAdult();renderNormal();
+  showView('adult');
+}
+tabAll.addEventListener('click',showAll);
+tabPhotos.addEventListener('click',showPhotos);
+showAll();
+
+/* ===================== 删除 ===================== */
+function deleteRow(name){
+  sites=sites.filter(s=>s[0]!==name);
+  if(currentTab==='photos'){
+    renderAdult();renderNormal();
+  }else{
+    renderAll();
+  }
+  saveData();
+}
+
+/* ===================== 导出 ===================== */
+function downloadCurrent(){
+  const html=`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>生活导航（导出）</title><style>body{font-family:Arial,Helvetica,sans-serif;margin:20px;background:#fff;color:#222}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:8px}th{background:#f0f0f0;font-weight:600}iframe{border:none;width:100%;height:200px;border:1px solid #ccc}</style></head><body><h1>生活导航（导出）</h1><table><thead><tr><th>链接 / 预览</th></tr></thead><tbody>${sites.map(r=>`<tr><td><a href="${r[1]}" target="_blank" style="color:var(--accent);">${r[1]}</a></td><td><iframe src="${r[1]}" class="preview-frame"></iframe></td></tr>`).join('')}</tbody></table></body></html>`;
+  const blob=new Blob([html],{type:'text/html'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='comprehensive-navigation.html';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ===================== 给过滤按钮绑定点击事件 ===================== */
+document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
+document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
+</script>
+</body>
+</html>
