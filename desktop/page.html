@@ -421,6 +421,11 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
    if(url)displayImage(url);else busy=false;
   }catch(e){busy=false;}
  };
+ // 点击页面空白区域立即换图；点击按钮、链接、输入框或内容卡片不触发。
+ document.addEventListener('click',event=>{
+  if(event.target.closest('button,a,input,textarea,select,iframe,.card,table,form'))return;
+  rotate();
+ });
  rotate();
  setInterval(rotate,20000);
 })();
