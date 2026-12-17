@@ -450,20 +450,32 @@ function reorderPreviewRows(tbody){
  }).forEach(row=>tbody.appendChild(row));
 }
 function watchPreview(frame,row,url){
+ let timer=null;
+ const finishFailed=()=>{
+  if(timer){clearTimeout(timer);timer=null;}
+  if(frame.dataset.started!=='1')return;
+  frame.dataset.started='0';
+  previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
+  frame.src='about:blank';frame.style.display='none';
+  const wrap=row.querySelector('.auto-preview');if(wrap)wrap.classList.add('preview-failed');
+  const note=row.querySelector('.preview-note');if(note)note.textContent='网页无法在预览中打开，已停止加载；可点按钮重试或直接打开网站';
+  const button=row.querySelector('.load-preview-btn');if(button){button.disabled=false;button.textContent='重新加载预览';}
+  reorderPreviewRows(row.parentElement);
+ };
  frame.addEventListener('load',()=>{
   if(frame.dataset.started!=='1')return;
+  if(timer){clearTimeout(timer);timer=null;}
   previewStatus.set(url,'ok');row.dataset.previewStatus='ok';
+  const wrap=row.querySelector('.auto-preview');if(wrap)wrap.classList.remove('preview-failed');
   const note=row.querySelector('.preview-note');if(note)note.textContent='预览已加载';
   const button=row.querySelector('.load-preview-btn');if(button){button.disabled=false;button.textContent='重新加载预览';}
   reorderPreviewRows(row.parentElement);
  });
- frame.addEventListener('error',()=>{
-  if(frame.dataset.started!=='1')return;
-  previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
-  const note=row.querySelector('.preview-note');if(note)note.textContent='预览加载失败，可重试';
-  const button=row.querySelector('.load-preview-btn');if(button){button.disabled=false;button.textContent='重新加载预览';}
-  reorderPreviewRows(row.parentElement);
- });
+ frame.addEventListener('error',finishFailed);
+ frame.startPreviewTimeout=()=>{
+  if(timer)clearTimeout(timer);
+  timer=setTimeout(finishFailed,10000);
+ };
 }
 function siteCard([name,url,type]){
  const tr=document.createElement('tr'),td=document.createElement('td');
@@ -486,7 +498,9 @@ function siteCard([name,url,type]){
   watchPreview(frame,tr,url);
   loadButton.addEventListener('click',()=>{
    loadButton.disabled=true;loadButton.textContent='正在加载…';
-   note.textContent='正在加载预览…';frame.style.display='block';frame.dataset.started='1';frame.src=url;
+   previewWrap.classList.remove('preview-failed');
+   note.textContent='正在加载预览…';frame.style.display='block';frame.dataset.started='1';
+   frame.startPreviewTimeout();frame.src=url;
   });
   previewWrap.append(loadButton,note,frame);td.appendChild(previewWrap);
  }
