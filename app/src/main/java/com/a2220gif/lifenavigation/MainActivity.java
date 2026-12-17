@@ -104,12 +104,35 @@ public class MainActivity extends Activity {
      getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString(imageUrl,cachedName).apply();
     }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}});
    }
+   @JavascriptInterface public String getCachedBackgroundImages(){
+    try{
+     File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File dir=new File(base,"图片缓存");
+     File[] files=dir.listFiles();if(files==null)return "[]";
+     java.util.Arrays.sort(files,(x,y)->Long.compare(y.lastModified(),x.lastModified()));
+     android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
+     JSONArray out=new JSONArray();int count=0;
+     for(File file:files){if(!file.isFile()||file.length()>5*1024*1024||count>=8)continue;
+      String name=file.getName().toLowerCase();String mime=name.endsWith(".png")?"image/png":name.endsWith(".webp")?"image/webp":name.endsWith(".gif")?"image/gif":name.endsWith(".avif")?"image/avif":"image/jpeg";
+      String siteUrl="asian-photo-cache";for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(file.getName().equals(String.valueOf(entry.getValue()))){siteUrl=entry.getKey();break;}
+      try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)break;bytes.write(buf,0,n);}
+       JSONObject item=new JSONObject();item.put("source","data:"+mime+";base64,"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP));item.put("siteUrl",siteUrl);out.put(item);count++;
+      }catch(Exception ignored){}
+     }
+     return out.toString();
+    }catch(Exception e){return "[]";}
+   }
    @JavascriptInterface public void deleteCachedBackgroundImage(String imageUrl,String pageUrl){
     backgroundExecutor.execute(()->{HttpURLConnection c=null;try{
      File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File dir=new File(base,"图片缓存");
      android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
      String mapped=prefs.getString(imageUrl,null);
      if(mapped!=null){File target=new File(dir,mapped);if(target.isFile())target.delete();prefs.edit().remove(imageUrl).apply();return;}
+     if(imageUrl!=null&&imageUrl.startsWith("data:image/")){
+      int comma=imageUrl.indexOf(',');if(comma<0)return;byte[] data=Base64.decode(imageUrl.substring(comma+1),Base64.DEFAULT);
+      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
+      File[] cached=dir.listFiles();String prefix=hash.toString()+".";if(cached!=null)for(File f:cached)if(f.getName().startsWith(prefix))f.delete();
+      android.content.SharedPreferences.Editor editor=prefs.edit();for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(String.valueOf(entry.getValue()).startsWith(prefix))editor.remove(entry.getKey());editor.apply();return;
+     }
      URL u=new URL(imageUrl);if(!"https".equalsIgnoreCase(u.getProtocol())&&!"http".equalsIgnoreCase(u.getProtocol()))return;
      c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(9000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(true);
      c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");c.setRequestProperty("Accept","image/*");if(pageUrl!=null&&pageUrl.startsWith("http"))c.setRequestProperty("Referer",pageUrl);
