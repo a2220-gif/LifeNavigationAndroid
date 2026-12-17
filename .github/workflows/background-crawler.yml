@@ -26,6 +26,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Crawl openly licensed images
+        # Refreshes a small, locally bundled, attribution-aware background set.
         run: python tools/cos_background_crawler.py
       - name: Commit refreshed background library
         run: |
