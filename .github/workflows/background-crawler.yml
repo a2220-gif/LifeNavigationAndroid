@@ -10,6 +10,10 @@ on:
       - "tools/cos_background_crawler.py"
       - ".github/workflows/background-crawler.yml"
 
+concurrency:
+  group: background-crawler-main
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
