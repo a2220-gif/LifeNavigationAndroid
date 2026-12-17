@@ -469,12 +469,18 @@ function siteCard([name,url,type]){
  const link=document.createElement('a');link.className='site-url';link.href=url;link.target='_blank';link.rel='noopener';link.textContent=url;
  const actions=document.createElement('div');actions.className='site-actions';
  const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='打开网站';
- const preview=document.createElement('button');preview.type='button';preview.textContent='预览';preview.addEventListener('click',()=>openPreview(url));actions.append(open,preview);
+ actions.append(open);
  const fav=document.createElement('button');fav.className='favorite';fav.type='button';fav.textContent=favorites.includes(url)?'★ 已收藏':'☆ 收藏';
  fav.addEventListener('click',()=>{favorites=favorites.includes(url)?favorites.filter(x=>x!==url):[...favorites,url];localStorage.setItem('siteFavorites',JSON.stringify(favorites));renderCurrent();});
  const del=document.createElement('button');del.className='delBtn';del.type='button';del.textContent='删除';del.addEventListener('click',()=>deleteRow(name));
  actions.append(fav,del);td.append(title,link,actions);
  tr.dataset.previewStatus='pending';
+ if(currentTab==='photos'){
+  const previewWrap=document.createElement('div');previewWrap.className='auto-preview';
+  const note=document.createElement('div');note.className='preview-note';note.textContent='正在加载预览…';
+  const frame=document.createElement('iframe');frame.className='previewFrame';frame.loading='lazy';frame.src=url;frame.title=name+' 预览';
+  previewWrap.append(note,frame);td.appendChild(previewWrap);watchPreview(frame,tr,url);
+ }
  tr.appendChild(td);return tr;
 }
 function fillTable(id,rows){
