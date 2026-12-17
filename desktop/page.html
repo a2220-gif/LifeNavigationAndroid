@@ -375,12 +375,12 @@ document.getElementById('searchInput').addEventListener('input',renderCurrent);
 document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
 document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
 
-/* COS写真背景：仅从18+分类公开页面提取图片，20秒轮换 */
+/* COS写真背景：桌面端由独立采集器下载并验证图片，20秒轮换 */
 (()=>{
  const layer=document.getElementById('dynamicBackground');
  if(!layer)return;
  const bridge=window.DesktopBridge||window.AndroidBridge;
- let busy=false,lastSite='',lastImage='',queue=[],attempt=0;
+ let busy=false,lastSite='',lastImage='';
  const getSites=()=>sites.filter(x=>x[2]==='adult'&&/^https?:/i.test(x[1]));
  function nextSite(){
   const all=getSites();if(!all.length)return null;
@@ -388,34 +388,39 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   const chosen=(pool.length?pool:all)[Math.floor(Math.random()*(pool.length?pool:all).length)];
   lastSite=chosen[1];return chosen;
  }
- function tryNext(){
-  if(!queue.length){busy=false;return;}
-  const url=queue.shift();
-  if(url===lastImage&&queue.length){tryNext();return;}
-  busy=true;
-  const img=new Image();img.referrerPolicy='no-referrer-when-downgrade';
-  img.onload=()=>{if(img.naturalWidth<80||img.naturalHeight<80){tryNext();return;}layer.style.backgroundImage='url("'+url.replace(/["\\]/g,'\\$&')+'")';lastImage=url;busy=false;};
-  img.onerror=()=>tryNext();
-  img.src=url;
+ function displayImage(source){
+  if(!source||source===lastImage){busy=false;return;}
+  const img=new Image();
+  img.onload=()=>{
+   if(img.naturalWidth<80||img.naturalHeight<80){busy=false;return;}
+   layer.style.backgroundImage='url("'+source.replace(/["\\]/g,'\\$&')+'")';
+   lastImage=source;busy=false;
+  };
+  img.onerror=()=>{busy=false;};
+  img.src=source;
  }
- window.__bgCandidates=(id,json)=>{
-  try{const items=JSON.parse(json||'[]');queue=(Array.isArray(items)?items:[]).filter(x=>typeof x==='string'&&/^https?:\/\//i.test(x)&&x!==lastImage);tryNext();}
-  catch(e){busy=false;}
- };
  function rotate(){
   if(busy||!bridge)return;
   const site=nextSite();if(!site)return;
-  busy=true;attempt++;
-  try{
-   if(bridge.fetchImageCandidates)bridge.fetchImageCandidates(site[1]).then(items=>{if(Array.isArray(items)){queue=items.filter(x=>typeof x==='string'&&x!==lastImage);tryNext();}else busy=false;}).catch(()=>{busy=false;});
-   else if(bridge.requestImageCandidates)bridge.requestImageCandidates(site[1],String(Date.now()));
-   else busy=false;
-  }catch(e){busy=false;}
+  busy=true;
+  if(bridge.fetchBackgroundImage){
+   bridge.fetchBackgroundImage(site[1]).then(data=>{
+    if(data)displayImage(data);else busy=false;
+   }).catch(()=>{busy=false;});
+  }else if(bridge.requestImageCandidates){
+   bridge.requestImageCandidates(site[1],String(Date.now()));
+  }else busy=false;
  }
+ window.__bgCandidates=(id,json)=>{
+  try{
+   const urls=JSON.parse(json||'[]');
+   const url=Array.isArray(urls)?urls.find(x=>typeof x==='string'&&/^https?:\\/\\//i.test(x)&&x!==lastImage):null;
+   if(url)displayImage(url);else busy=false;
+  }catch(e){busy=false;}
+ };
  rotate();
  setInterval(rotate,20000);
 })();
-
 </script>
 </body>
 </html>
