@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>生活导航</title>
+<style>
+:root{color-scheme:dark;--bg:#090f1d;--panel:#111c30;--text:#e8eefc;--muted:#9aabc7;--line:#263653;--blue:#4f8cff;--gold:#f4c66a;--radius:18px}
+*{box-sizing:border-box}html{font-family:system-ui,-apple-system,"Noto Sans",Arial,sans-serif;background:var(--bg);color:var(--text)}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#1b3765 0,transparent 48%),var(--bg);color:var(--text)}
+button,input{font:inherit}button{cursor:pointer}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:16px 18px;background:rgba(9,15,29,.94);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+header h1{font-size:1.25rem;letter-spacing:.04em;margin:0;font-weight:750}header h1:before{content:"✦";color:#76a8ff;margin-right:9px}
+header button{width:42px;height:42px;border:1px solid #3b5278;border-radius:14px;background:#172945;color:#dce9ff;font-size:1.1rem}
+nav{display:flex;gap:10px;padding:14px 16px 4px;max-width:900px;margin:auto;flex-wrap:wrap}#warehouseSection .warehouse-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px}#warehouseSection button{border:1px solid #3b5275;border-radius:10px;padding:10px 13px;background:#203553;color:#dce9ff;font-weight:650}#warehouseSection .primary{background:linear-gradient(135deg,#3979ee,#5b9bff);border:0}#warehouseSearch{width:100%;padding:12px;border:1px solid #344968;border-radius:12px;background:#0c1729;color:var(--text);margin-bottom:12px}#warehouseList{display:grid;gap:10px}.file-item{background:#1a2b46;border:1px solid #2b4162;border-radius:13px;padding:13px}.file-meta{color:var(--muted);font-size:.78rem;margin:5px 0 10px;overflow-wrap:anywhere}.file-actions{display:flex;gap:8px;flex-wrap:wrap}.file-actions button{padding:7px 10px;font-size:.8rem}.file-empty{padding:24px;text-align:center;color:var(--muted)}[data-theme="light"] #warehouseSearch{background:#f7f9fd;color:#1c2940;border-color:#d8e0ee}[data-theme="light"] .file-item{background:#f8faff;border-color:#dce5f3}[data-theme="light"] #warehouseSection button{background:#eaf1fc;color:#29466f;border-color:#d2def0}[data-theme="light"] #warehouseSection button.primary{background:linear-gradient(135deg,#3979ee,#5b9bff);color:white}
+nav button,.filterBtn{border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--muted);padding:11px 16px;font-weight:650}
+nav button.active,.filterBtn.active{background:linear-gradient(135deg,#3979ee,#5b9bff);border-color:transparent;color:white;box-shadow:0 7px 18px #2867d744}
+main{width:100%;max-width:900px;margin:0 auto;padding:14px 14px 36px}
+.card{background:linear-gradient(160deg,rgba(22,36,59,.98),rgba(15,26,44,.98));border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:12px 0;box-shadow:0 12px 30px #0003}
+form{display:grid;grid-template-columns:1fr;gap:12px}form label{display:flex;flex-direction:column;gap:7px;color:var(--muted);font-size:.88rem;font-weight:600}
+form input,#searchInput{width:100%;padding:13px 14px;border:1px solid #344968;border-radius:13px;background:#0c1729;color:var(--text);outline:none}
+form input:focus,#searchInput:focus{border-color:var(--blue);box-shadow:0 0 0 3px #4f8cff22}
+form button,#exportBtn{border:0;border-radius:13px;padding:13px 16px;background:linear-gradient(135deg,#3979ee,#5b9bff);color:white;font-weight:700}
+#filterContainer{display:flex;gap:10px;margin-top:14px!important;flex-wrap:wrap}#exportBtn{background:#243a5b}#searchInput{margin:0 0 14px}
+#tableAll,#tableAdult,#tableNormal{width:100%;border:0;border-collapse:separate;border-spacing:0 9px;table-layout:auto}thead{display:none}
+tbody{display:grid;grid-template-columns:1fr;gap:10px}tbody tr{display:block;min-width:0;background:linear-gradient(145deg,#1a2b46,#142239);border:1px solid #2b4162;border-radius:15px;padding:13px;transition:border-color .18s,transform .18s}
+tbody tr:hover{border-color:#5b8fe5;transform:translateY(-1px)}td{display:block;padding:0;border:0;overflow-wrap:anywhere}
+.site-title{display:block;color:#edf4ff!important;font-weight:700;font-size:1rem;margin-bottom:5px}.site-url{display:block;color:#91a8cc!important;font-size:.78rem;overflow-wrap:anywhere;margin-bottom:10px}
+.site-actions{display:flex;gap:8px;flex-wrap:wrap}.site-actions button,.site-actions a{display:inline-flex;align-items:center;justify-content:center;border:1px solid #3b5275;border-radius:10px;padding:8px 11px;background:#203553;color:#dce9ff;text-decoration:none;font-size:.82rem;font-weight:650}
+.site-actions .favorite{color:var(--gold)}.site-actions .delBtn{background:#402332;border-color:#744050;color:#ffb5c0}
+.badge{display:inline-block;background:#354968;color:#c6d8f6;font-size:.7rem;padding:3px 8px;border-radius:20px;margin-left:7px}.badge.adult{background:#542b42;color:#ffb9d2}
+#photosSection>div:first-child{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap}
+.auto-preview{margin-top:12px;border:1px solid #314866;border-radius:12px;overflow:hidden;background:#0b1525}
+.preview-note{padding:8px 10px;color:var(--muted);font-size:.78rem}
+.auto-preview .previewFrame{display:block;width:100%;height:320px;border:0;background:#fff}
+#globalPreview{position:fixed;inset:0 0 auto;height:55vh;background:#101a2b;border-bottom:1px solid var(--line);display:none;flex-direction:column;padding:10px;z-index:99}
+#globalPreview .closeBtn{font-size:1.5rem;text-align:right;color:white}.previewFrame{flex:1;border:0}
+[data-theme="light"]{color-scheme:light;--bg:#f2f5fb;--panel:#fff;--text:#1c2940;--muted:#64748b;--line:#d8e0ee}
+body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 0,transparent 48%),#f2f5fb;color:#1c2940}
+[data-theme="light"] header{background:rgba(245,248,255,.94)}
+[data-theme="light"] .card{background:#fff;border-color:#d8e0ee;box-shadow:0 10px 28px #20385a12}
+[data-theme="light"] nav button,[data-theme="light"] .filterBtn{background:#fff;color:#52627b;border-color:#d8e0ee}
+[data-theme="light"] nav button.active,[data-theme="light"] .filterBtn.active{background:linear-gradient(135deg,#3979ee,#5b9bff);color:#fff}
+[data-theme="light"] form input,[data-theme="light"] #searchInput{background:#f7f9fd;color:#1c2940;border-color:#d8e0ee}
+[data-theme="light"] tbody tr{background:#f8faff;border-color:#dce5f3}
+[data-theme="light"] .site-title{color:#1c2940!important}
+[data-theme="light"] .site-url{color:#64748b!important}
+[data-theme="light"] .site-actions button,[data-theme="light"] .site-actions a{background:#eaf1fc;color:#29466f;border-color:#d2def0}
+[data-theme="light"] .site-actions .delBtn{background:#fff0f2;color:#a52d43;border-color:#f0cbd2}
+@media(min-width:600px){main{padding:20px 22px 44px}form{grid-template-columns:1fr 1fr auto;align-items:end}form label:nth-child(3){display:none}tbody{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding-left:max(22px,calc((100vw - 860px)/2));padding-right:max(22px,calc((100vw - 860px)/2))}}
+</style>
+</head>
+<body data-theme="dark">
+<header>
+  <h1>生活导航</h1>
+  <button id="themeToggle">🌙</button>
+</header>
+<div id="globalPreview" style="display:none;">
+  <div class="closeBtn" onclick="document.getElementById('globalPreview').style.display='none'">×</div>
+  <div class="url" id="previewUrl"></div>
+  <iframe class="previewFrame" id="previewFrame" src="about:blank" style="width:100%; height:200px; border:none;"></iframe>
+</div>
+<nav>
+  <button id="tab-photos">私房写真</button>
+  <button id="tab-warehouse">数据仓库</button>
+</nav>
+<main>
+  <!-- 列表卡片 -->
+  <div id="listBox" class="card">
+    <input id="searchInput" type="search" placeholder="搜索写真网站名称或网址…">
+    <!-- 私房写真 -->
+    <div id="photosSection" style="display:none;">
+      <!-- 过滤按钮组 -->
+      <div style="display:flex;gap:1rem;margin-bottom:1rem;">
+        <button id="btnAdult" class="filterBtn active" data-view="adult">COS 写真 18+</button>
+        <button id="btnNormal" class="filterBtn" data-view="normal">COS 写真</button>
+      </div>
+      <!-- 私房写真新增网站 -->
+  <div id="formBox" class="card">
+    <form id="addForm" onsubmit="event.preventDefault(); addRow();">
+      <label>网站名称：
+        <input type="text" id="addName" placeholder="例如：CosplayTele" required>
+      </label>
+      <label>链接：
+        <input type="url" id="addURL" placeholder="https://cosplaytele.com/" required>
+      </label>
+      <label></label>
+      <button type="submit">新增</button>
+    </form>
+
+      </div>
+      <!-- 成人站点表格（默认可见） -->
+      <table id="tableAdult" style="display:block;">
+        <thead><tr><th>链接 / 预览</th></tr></thead>
+        <tbody id="tbodyAdult"></tbody>
+      </table>
+      <!-- 正常站点表格（默认隐藏） -->
+      <table id="tableNormal" style="display:none;">
+        <thead><tr><th>链接 / 预览</th></tr></thead>
+        <tbody id="tbodyNormal"></tbody>
+      </table>
+    </div>
+  </div>
+  <section id="warehouseSection" class="card" style="display:none;">
+    <h2 style="margin:0 0 8px;font-size:1.1rem;">数据仓库</h2>
+    <p style="color:var(--muted);font-size:.85rem;margin:0 0 14px;">文件保存在本机应用中，离线也可查看。卸载应用前请先备份文件。</p>
+    <div class="warehouse-toolbar"><button class="primary" id="chooseFilesBtn">＋ 添加文件</button><span id="warehouseCount" style="color:var(--muted);align-self:center;font-size:.85rem;">0 个文件</span></div>
+    <input id="warehouseFileInput" type="file" multiple style="display:none;">
+    <input id="warehouseSearch" type="search" placeholder="搜索文件名称…">
+    <div id="warehouseList"><div class="file-empty">还没有保存文件，点击“添加文件”开始。</div></div>
+  </section>
+</main>
+<script>
+/* ===================== 数据 ===================== */
+const defaultData=[
+  /* COS 写真 18+ */
+  ["CosplayTele","https://cosplaytele.com/","adult"],
+  ["Everia","https://everia.club/","adult"],
+  ["MissKon","https://misskon.us/","adult"],
+  ["FoamGirl","https://foamgirl.net/cosplay","adult"],
+  ["Mitaku","https://mitaku.net/category/ero-cosplay/","adult"],
+  ["XXCosplay","https://xxcosplay.com/","adult"],
+  ["Simply Cosplay","https://www.simply-cosplay.com/","adult"],
+  ["Cup2D","https://cup2d.com/","adult"],
+  ["JJCOS","https://jjcos.com/","adult"],
+  ["LoveCutes","https://www.lovecutes.com/type/6/","adult"],
+  ["PixiBB","https://cosplay.pixibb.com/","adult"],
+  ["8SE","https://8se.me/photos/tag/cosplay","adult"],
+  ["Cosplay3X","https://cosplay3x.com/blog","adult"],
+  ["Cosblay","https://cosblay.com/category/cosplay","adult"],
+  ["Props&Ops","https://www.propsops.com/gallery/all/","adult"],
+  ["BuonDua","https://buondua.net/","adult"],
+  ["JKF","https://jkf.net/zh-hans/","adult"],
+  ["JVID","https://www.jvid.com/","adult"],
+  ["EroticBeauties","https://www.eroticbeauties.net/","adult"],
+  ["Nudefolio","https://nudefolio.com/","adult"],
+  ["Cute Asians","https://cute-asians.com/","adult"],
+  ["GirlPH","https://girlph.com/","adult"],
+  ["潮图集","https://www.chaotuji.com/cosplay/","adult"],
+  ["CoserHub","https://coserhub.cc/","adult"],
+  ["次元岛","https://ciyuandao.com/","adult"],
+  ["爱妹子 Aimeizz","https://www.aimeizz.com/","adult"],
+  ["秀人录 Xiurenlu","https://www.xiurenlu.com/","adult"],
+  ["Trrup","https://trrup.ssuu.uk/","adult"],
+  ["ShyPetal","https://www.shypetal.com/","adult"],
+  ["Cosluna","https://www.cosluna.com/","adult"],
+  ["Everia Club","https://www.everiaclub.com/","adult"],
+  ["NekoCosplay","https://nekocosplay.net/","adult"],
+  ["Xospic","https://xospic.com/","adult"],
+  ["18Cosplay","https://18cosplay.com/","adult"],
+  ["SEOUL 夜遊び","https://www.seoul-yoasobi.jp/adult-photo-books","adult"],
+  ["Korean Gravure Gallery","https://kgravure.vip/en/","adult"],
+  ["CosersLove","https://coserslove.com/en","adult"],
+  ["APQZ","https://www.apqz.com/ko","adult"],
+  ["CosplayScan","https://cosplayscan.asia/","adult"],
+  /* COS 写真 */
+  ["Animicos","https://animicos.com/","normal"],
+  ["CoserMCN","https://cosermcn.com/","normal"],
+  ["Flickr","https://www.flickr.com/","normal"],
+  ["Coser Wiki Hub","https://coserwikihub.com/en/sources/","normal"]
+];
+let sites=loadData();
+
+/* ===================== 本地存储 ===================== */
+function loadData(){
+  const s=localStorage.getItem('siteData');
+  if(s){try{return JSON.parse(s);}catch(e){console.warn('存储内容错误',e);}}
+  return [...defaultData];
+}
+function saveData(){localStorage.setItem('siteData',JSON.stringify(sites));}
+
+/* ===================== 渲染 ===================== */
+let favorites=JSON.parse(localStorage.getItem('siteFavorites')||'[]');
+function matchesSearch(row){const q=(document.getElementById('searchInput')?.value||'').trim().toLowerCase();return !q||row[0].toLowerCase().includes(q)||row[1].toLowerCase().includes(q);}
+const previewStatus=new Map();
+function reorderPreviewRows(tbody){
+ [...tbody.children].sort((a,b)=>{
+  const rank={ok:0,pending:1,blocked:2};
+  return (rank[a.dataset.previewStatus]??1)-(rank[b.dataset.previewStatus]??1);
+ }).forEach(row=>tbody.appendChild(row));
+}
+function watchPreview(frame,row,url){
+ let timer=null,started=false,finished=false;
+ const start=()=>{
+  if(started)return;started=true;
+  timer=setTimeout(()=>{
+   if(finished)return;
+   finished=true;previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
+   const note=row.querySelector('.preview-note');if(note)note.textContent='可能无法嵌入，已自动排到后面';
+   reorderPreviewRows(row.parentElement);
+  },15000);
+ };
+ const observer=new IntersectionObserver(entries=>{
+  if(entries.some(e=>e.isIntersecting)){start();observer.disconnect();}
+ });
+ observer.observe(frame);
+ frame.addEventListener('load',()=>{
+  if(finished)return;finished=true;if(timer)clearTimeout(timer);
+  previewStatus.set(url,'ok');row.dataset.previewStatus='ok';
+  const note=row.querySelector('.preview-note');if(note)note.textContent='预览已加载';
+  reorderPreviewRows(row.parentElement);
+ });
+ frame.addEventListener('error',()=>{
+  if(finished)return;finished=true;if(timer)clearTimeout(timer);
+  previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
+  const note=row.querySelector('.preview-note');if(note)note.textContent='预览加载失败，已自动排到后面';
+  reorderPreviewRows(row.parentElement);
+ });
+}
+function siteCard([name,url,type]){
+ const tr=document.createElement('tr'),td=document.createElement('td');
+ const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
+ const badge=document.createElement('span');badge.className='badge'+(type==='adult'?' adult':'');badge.textContent=type==='adult'?'COS写真 18+':'COS写真';title.appendChild(badge);
+ const link=document.createElement('a');link.className='site-url';link.href=url;link.target='_blank';link.rel='noopener';link.textContent=url;
+ const actions=document.createElement('div');actions.className='site-actions';
+ const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='打开网站';
+ if(currentTab!=='photos'){
+  const preview=document.createElement('button');preview.type='button';preview.textContent='预览';preview.addEventListener('click',()=>openPreview(url));actions.append(open,preview);
+ }else{
+  actions.append(open);
+ }
+ const fav=document.createElement('button');fav.className='favorite';fav.type='button';fav.textContent=favorites.includes(url)?'★ 已收藏':'☆ 收藏';
+ fav.addEventListener('click',()=>{favorites=favorites.includes(url)?favorites.filter(x=>x!==url):[...favorites,url];localStorage.setItem('siteFavorites',JSON.stringify(favorites));renderCurrent();});
+ const del=document.createElement('button');del.className='delBtn';del.type='button';del.textContent='删除';del.addEventListener('click',()=>deleteRow(name));
+ actions.append(fav,del);td.append(title,link,actions);
+ if(currentTab==='photos'){
+  const wrap=document.createElement('div');wrap.className='auto-preview';
+  const note=document.createElement('div');note.className='preview-note';note.textContent='正在自动加载预览…';
+  const frame=document.createElement('iframe');frame.className='previewFrame';frame.loading='lazy';frame.src=url;frame.title=name+' 自动预览';frame.referrerPolicy='no-referrer';
+  wrap.append(note,frame);td.append(wrap);tr.dataset.previewStatus=previewStatus.get(url)||'pending';watchPreview(frame,tr,url);
+ }else{tr.dataset.previewStatus='pending';}
+ tr.appendChild(td);return tr;
+}
+function fillTable(id,rows){
+ const tbody=document.getElementById(id);tbody.innerHTML='';
+ rows.filter(matchesSearch).sort((a,b)=>{
+  const rank={ok:0,pending:1,blocked:2};
+  const diff=(rank[previewStatus.get(a[1])]??1)-(rank[previewStatus.get(b[1])]??1);
+  return diff||a[0].localeCompare(b[0]);
+ }).forEach(r=>tbody.appendChild(siteCard(r)));
+}
+function renderAll(){fillTable('tbodyAll',sites);}
+function renderAdult(){fillTable('tbodyAdult',sites.filter(r=>r[2]==='adult'));}
+function renderNormal(){fillTable('tbodyNormal',sites.filter(r=>r[2]==='normal'));}
+function renderCurrent(){if(currentTab==='photos'){renderAdult();renderNormal();}}
+/* ===================== 新增行 ===================== */
+function addRow(){
+  const name=document.getElementById('addName').value.trim();
+  const url=document.getElementById('addURL').value.trim();
+  if(!name||!url){alert('请完整填写名称与链接');return;}
+  if(sites.some(r=>r[1]===url)){alert('链接已存在');return;}
+  const category=currentTab==='photos'?currentPhotoView:'normal';
+  sites.push([name,url,category]);
+  if(currentTab==='photos'){
+    renderNormal();renderAdult();
+    showView(currentPhotoView);
+  }else{
+    renderAll();
+  }
+  saveData();
+  document.getElementById('addName').value='';
+  document.getElementById('addURL').value='';
+}
+
+/* ===================== 主题切换 ===================== */
+function toggleTheme(){
+  const cur=document.body.getAttribute('data-theme')||'light';
+  const next=cur==='light'?'dark':'light';
+  document.body.setAttribute('data-theme',next);
+  localStorage.setItem('theme',next);
+  document.getElementById('themeToggle').textContent=next==='light'?'🌙':'☀️';
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  const th=localStorage.getItem('theme')||'dark';
+  document.body.setAttribute('data-theme',th);
+  document.getElementById('themeToggle').textContent=th==='light'?'🌙':'☀️';
+});
+
+/* ===================== 视图切换（成人/正常） ===================== */
+let currentPhotoView='adult';
+function showView(view){
+  currentPhotoView=view;
+  if(view==='adult'){
+    document.getElementById('tableAdult').style.display='block';
+    document.getElementById('tableNormal').style.display='none';
+    document.getElementById('btnAdult').classList.add('active');
+    document.getElementById('btnNormal').classList.remove('active');
+  }else{
+    document.getElementById('tableAdult').style.display='none';
+    document.getElementById('tableNormal').style.display='block';
+    document.getElementById('btnAdult').classList.remove('active');
+    document.getElementById('btnNormal').classList.add('active');
+  }
+}
+
+/* ===================== 全局预览控制 ===================== */
+function openPreview(url){
+  document.getElementById('globalPreview').style.display='block';
+  document.getElementById('previewUrl').textContent=url;
+  document.getElementById('previewFrame').src=url;
+}
+
+/* ===================== 选项卡 ===================== */
+const tabPhotos=document.getElementById('tab-photos');
+const tabWarehouse=document.getElementById('tab-warehouse');
+const warehouseSection=document.getElementById('warehouseSection');
+const formBox=document.getElementById('formBox');
+const listBox=document.getElementById('listBox');
+const photosSection=document.getElementById('photosSection');
+let currentTab='photos';
+function showPhotos(){
+  currentTab='photos';
+  tabPhotos.classList.add('active');tabWarehouse.classList.remove('active');
+  warehouseSection.style.display='none';
+  photosSection.style.display='block';
+  renderAdult();renderNormal();
+  showView('adult');
+}
+tabPhotos.addEventListener('click',showPhotos);
+tabWarehouse.addEventListener('click',showWarehouse);
+showPhotos();
+
+
+/* ===================== 数据仓库 ===================== */
+let warehouseDB=null;
+function openWarehouseDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('LifeNavigationWarehouse',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('files'))req.result.createObjectStore('files',{keyPath:'id',autoIncrement:true});};req.onsuccess=()=>{warehouseDB=req.result;resolve(warehouseDB);};req.onerror=()=>reject(req.error);});}
+async function warehouseTx(mode,fn){const db=warehouseDB||await openWarehouseDB();return new Promise((resolve,reject)=>{const tx=db.transaction('files',mode),req=fn(tx.objectStore('files'));if(req){req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);}else{tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error);}});}
+function fileSize(n){return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';}
+async function renderWarehouse(){try{const all=await warehouseTx('readonly',s=>s.getAll()),q=document.getElementById('warehouseSearch').value.trim().toLowerCase(),files=all.filter(f=>f.name.toLowerCase().includes(q)).sort((a,b)=>b.savedAt-a.savedAt);document.getElementById('warehouseCount').textContent=all.length+' 个文件';const list=document.getElementById('warehouseList');list.innerHTML='';if(!files.length){list.innerHTML='<div class="file-empty">'+(all.length?'没有找到匹配的文件。':'还没有保存文件，点击“添加文件”开始。')+'</div>';return;}files.forEach(f=>{const item=document.createElement('div');item.className='file-item';const name=document.createElement('div');name.style.fontWeight='700';name.textContent=f.name;const meta=document.createElement('div');meta.className='file-meta';meta.textContent=(f.type||'未知类型')+' · '+fileSize(f.size)+' · '+new Date(f.savedAt).toLocaleString();const actions=document.createElement('div');actions.className='file-actions';const down=document.createElement('button');down.textContent='下载';down.onclick=()=>downloadWarehouseFile(f);const rename=document.createElement('button');rename.textContent='重命名';rename.onclick=async()=>{const n=prompt('请输入新的文件名称：',f.name);if(n&&n.trim()){f.name=n.trim();await warehouseTx('readwrite',s=>s.put(f));renderWarehouse();}};const del=document.createElement('button');del.textContent='删除';del.onclick=async()=>{if(confirm('确定删除文件“'+f.name+'”吗？')){await warehouseTx('readwrite',s=>s.delete(f.id));renderWarehouse();}};actions.append(down,rename,del);item.append(name,meta,actions);list.appendChild(item);});}catch(e){document.getElementById('warehouseList').textContent='读取文件仓库失败，请重新打开应用。';}}
+async function addWarehouseFiles(files){for(const file of Array.from(files)){await warehouseTx('readwrite',s=>s.add({name:file.name,type:file.type||'未知类型',size:file.size,savedAt:Date.now(),blob:file}));}renderWarehouse();}
+function downloadWarehouseFile(f){const reader=new FileReader();reader.onload=()=>{const b64=String(reader.result).split(',')[1];if(window.AndroidBridge&&AndroidBridge.saveFile){AndroidBridge.saveFile(f.name,f.type||'application/octet-stream',b64);}else{const a=document.createElement('a');a.href=URL.createObjectURL(f.blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}};reader.readAsDataURL(f.blob);}
+function showWarehouse(){currentTab='warehouse';tabPhotos.classList.remove('active');tabWarehouse.classList.add('active');photosSection.style.display='none';warehouseSection.style.display='block';renderWarehouse();}
+document.getElementById('chooseFilesBtn').addEventListener('click',()=>document.getElementById('warehouseFileInput').click());
+document.getElementById('warehouseFileInput').addEventListener('change',async e=>{if(e.target.files.length){try{await addWarehouseFiles(e.target.files);e.target.value='';}catch(err){alert('保存失败，可能是手机存储空间不足。');}}});
+document.getElementById('warehouseSearch').addEventListener('input',renderWarehouse);
+
+/* ===================== 删除 ===================== */
+function deleteRow(name){
+  sites=sites.filter(s=>s[0]!==name);
+  if(currentTab==='photos'){
+    renderAdult();renderNormal();
+  }else{
+    renderAll();
+  }
+  saveData();
+}
+
+/* ===================== 给过滤按钮绑定点击事件 ===================== */
+document.getElementById('themeToggle').addEventListener('click',toggleTheme);
+document.getElementById('searchInput').addEventListener('input',renderCurrent);
+document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
+document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
+</script>
+</body>
+</html>
