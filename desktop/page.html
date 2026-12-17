@@ -31,7 +31,8 @@ tbody tr:hover{border-color:#5b8fe5;transform:translateY(-1px)}td{display:block;
 .badge{display:inline-block;background:#354968;color:#c6d8f6;font-size:.7rem;padding:3px 8px;border-radius:20px;margin-left:7px}.badge.adult{background:#542b42;color:#ffb9d2}
 #photosSection>div:first-child{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap}
 .preview-note{padding:8px 10px;color:var(--muted);font-size:.78rem}
-#homePreview{margin:12px 0;padding:16px;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(145deg,rgba(26,43,70,.92),rgba(17,28,48,.96));display:flex;flex-direction:column;gap:10px}#homePreview h2{margin:0;font-size:1rem}#homePreview>p{margin:0;color:var(--muted);font-size:.8rem}.app-preview-shell{border:1px solid #496184;border-radius:13px;overflow:hidden;background:#0d192b}.app-preview-top{display:flex;justify-content:space-between;padding:10px 12px;background:#142640;color:#e8eefc;font-weight:700;font-size:.82rem}.app-preview-tabs{display:flex;gap:8px;padding:9px 10px;border-bottom:1px solid #263653}.app-preview-tabs span{padding:6px 10px;border:1px solid #344968;border-radius:9px;color:#9aabc7;font-size:.72rem}.app-preview-tabs .selected{background:#3979ee;color:#fff;border-color:#3979ee}.app-preview-content{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:10px}.app-preview-card{min-height:86px;padding:10px;border:1px solid #2b4162;border-radius:10px;background:#172943;display:flex;flex-direction:column;gap:6px}.app-preview-card strong{font-size:.78rem;color:#edf4ff}.app-preview-card span{font-size:.68rem;color:#9aabc7}.app-preview-lines{display:grid;gap:4px}.app-preview-lines i{height:4px;border-radius:4px;background:#3a5275;width:85%}.app-preview-lines i:nth-child(2){width:68%}.app-preview-lines i:nth-child(3){width:76%}[data-theme="light"] #homePreview{background:#fff;border-color:#d8e0ee}[data-theme="light"] .app-preview-shell{background:#f7f9fd;border-color:#d8e0ee}[data-theme="light"] .app-preview-top{background:#eaf1fc;color:#1c2940}[data-theme="light"] .app-preview-tabs{border-color:#d8e0ee}[data-theme="light"] .app-preview-tabs span{color:#64748b;border-color:#d8e0ee}[data-theme="light"] .app-preview-tabs .selected{color:#fff;background:#3979ee}[data-theme="light"] .app-preview-card{background:#fff;border-color:#dce5f3}[data-theme="light"] .app-preview-card strong{color:#1c2940}[data-theme="light"] .app-preview-card span{color:#64748b}
+.site-thumb{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:11px;margin:0 0 11px;background:#0c1729;border:1px solid var(--line)}.site-thumb-placeholder{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.78rem}
+
 [data-theme="light"]{color-scheme:light;--bg:#f2f5fb;--panel:#fff;--text:#1c2940;--muted:#64748b;--line:#d8e0ee}
 body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 0,transparent 48%),#f2f5fb;color:#1c2940}
 [data-theme="light"] header{background:rgba(245,248,255,.94)}
@@ -68,18 +69,6 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
   <button id="tab-warehouse">数据仓库</button>
 </nav>
 <main>
-  <section id="homePreview" aria-label="应用界面预览">
-    <h2>生活导航 · 界面预览</h2>
-    <div class="app-preview-shell">
-      <div class="app-preview-top"><span>✦ 生活导航</span><span>☰　☼</span></div>
-      <div class="app-preview-tabs"><span class="selected">私房写真</span><span>数据仓库</span></div>
-      <div class="app-preview-content">
-        <div class="app-preview-card"><strong>网站导航</strong><span>网站名称与分类列表</span><div class="app-preview-lines"><i></i><i></i><i></i></div></div>
-        <div class="app-preview-card"><strong>快捷操作</strong><span>打开网站 · 收藏 · 管理</span></div>
-      </div>
-    </div>
-    <p>此处展示生活导航应用自身的界面，不加载或预览外部网站。</p>
-  </section>
   <!-- 列表卡片 -->
   <div id="listBox" class="card">
     <input id="searchInput" type="search" placeholder="搜索网站名称或网址…">
@@ -187,8 +176,39 @@ function saveData(){localStorage.setItem('siteData',JSON.stringify(sites));}
 /* ===================== 渲染 ===================== */
 let favorites=JSON.parse(localStorage.getItem('siteFavorites')||'[]');
 function matchesSearch(row){const q=(document.getElementById('searchInput')?.value||'').trim().toLowerCase();return !q||row[0].toLowerCase().includes(q)||row[1].toLowerCase().includes(q);}
+let siteThumbSequence=0;
+const siteThumbPending=new Map();
+function showSiteThumb(id,source){
+  const img=siteThumbPending.get(id);if(!img||!source)return;
+  img.src=source;img.classList.remove('site-thumb-placeholder');siteThumbPending.delete(id);
+}
+window.__bgCandidates=function(id,json){
+  let candidates=[];try{candidates=JSON.parse(json)||[];}catch(_){}
+  const img=siteThumbPending.get(id);if(!img)return;
+  const pageUrl=img.dataset.pageUrl;
+  const candidate=candidates.find(v=>/^https?:\\/\\//i.test(v));
+  if(!candidate){img.alt='暂时无法获取网页缩略图';img.classList.add('site-thumb-placeholder');siteThumbPending.delete(id);return;}
+  showSiteThumb(id,candidate);
+  if(window.AndroidBridge&&AndroidBridge.cacheBackgroundImage)AndroidBridge.cacheBackgroundImage(candidate,pageUrl);
+};
+window.__siteThumbCached=function(pageUrl,dataUrl){
+  document.querySelectorAll('.site-thumb').forEach(img=>{if(img.dataset.pageUrl===pageUrl&&dataUrl)img.src=dataUrl;});
+};
+async function loadSiteThumbnail(img,url){
+  const id='site-thumb-'+(++siteThumbSequence);img.dataset.pageUrl=url;siteThumbPending.set(id,img);
+  if(window.AndroidBridge&&AndroidBridge.getCachedSiteThumbnail){
+    try{const cached=AndroidBridge.getCachedSiteThumbnail(url);if(cached){img.src=cached;siteThumbPending.delete(id);return;}}catch(_){}
+    if(AndroidBridge.requestImageCandidates){AndroidBridge.requestImageCandidates(url,id);return;}
+  }
+  if(window.DesktopBridge&&DesktopBridge.getSiteThumbnail){
+    try{const cached=await DesktopBridge.getSiteThumbnail(url);if(cached){img.src=cached;siteThumbPending.delete(id);return;}}catch(_){}
+    try{const fresh=await DesktopBridge.fetchSiteThumbnail(url);if(fresh){img.src=fresh;siteThumbPending.delete(id);return;}}catch(_){}
+  }
+  img.alt='网页缩略图暂不可用';img.classList.add('site-thumb-placeholder');siteThumbPending.delete(id);
+}
 function siteCard([name,url,type]){
   const tr=document.createElement('tr'),td=document.createElement('td');
+  const thumb=document.createElement('img');thumb.className='site-thumb';thumb.alt=name+' 网页缩略图';thumb.loading='lazy';thumb.decoding='async';thumb.referrerPolicy='no-referrer';td.appendChild(thumb);loadSiteThumbnail(thumb,url);
   const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
   const badge=document.createElement('span');badge.className='badge'+(type==='adult'?' adult':'');badge.textContent=type==='adult'?'COS写真 18+':'COS写真';title.appendChild(badge);
   const link=document.createElement('a');link.className='site-url';link.href=url;link.target='_blank';link.rel='noopener';link.textContent=url;
