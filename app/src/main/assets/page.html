@@ -448,27 +448,39 @@ function removeDuplicateSites(rows){
   seen.add(key);return true;
  });
 }
+function normalizeSiteRows(rows){
+ return rows.filter(row=>Array.isArray(row)&&row.length>=2).map(row=>{
+  const name=String(row[0]??'').trim(),url=String(row[1]??'').trim();
+  if(!name||!url)return null;
+  const savedCategory=String(row[2]??'').trim().toLowerCase();
+  let category;
+  if(['normal','cos写真'].includes(savedCategory))category='normal';
+  else if(['adult','cos写真18+','18+'].includes(savedCategory))category='adult';
+  else category=classifySiteCategory(name,url);
+  return [name,url,category];
+ }).filter(Boolean);
+}
 function loadData(){
  const stored=localStorage.getItem('siteData');
  let rows=[];
  if(stored){
   try{
    const parsed=JSON.parse(stored);
-   rows=Array.isArray(parsed)?parsed.filter(row=>Array.isArray(row)&&row.length>=2):[];
+   rows=Array.isArray(parsed)?normalizeSiteRows(parsed):[];
   }catch(e){console.warn('存储内容错误，恢复默认网站名单',e);}
  }
- // 本地名单意外变为空或损坏时，自动恢复内置名单和首次导入的网址。
+ // 兼容旧版本只有“名称、网址”两列的数据，补齐分类，避免列表被分类筛选隐藏。
  if(rows.length===0){
   const additions=importedSiteSeeds.map(([name,url])=>[name,url,classifySiteCategory(name,url)]);
-  rows=removeDuplicateSites([...defaultData,...additions]);
+  rows=normalizeSiteRows([...defaultData,...additions]);
   localStorage.setItem('siteImportVersion','20261217-v1');
   localStorage.setItem('siteDataRecovered','20261217-v1');
  }else if(localStorage.getItem('siteImportVersion')!=='20261217-v1'){
   const additions=importedSiteSeeds.map(([name,url])=>[name,url,classifySiteCategory(name,url)]);
-  rows=removeDuplicateSites([...rows,...additions]);
+  rows=normalizeSiteRows([...rows,...additions]);
   localStorage.setItem('siteImportVersion','20261217-v1');
  }
- rows=removeDuplicateSites(rows);
+ rows=removeDuplicateSites(normalizeSiteRows(rows));
  localStorage.setItem('siteData',JSON.stringify(rows));
  return rows;
 }
