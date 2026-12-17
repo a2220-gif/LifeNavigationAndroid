@@ -264,7 +264,22 @@ header h1{
   #backgroundRating{gap:18px;padding:9px 16px}
   #backgroundRating button{width:64px;height:60px;font-size:2rem}
 }
-#refreshToggle{font-size:1.25rem;font-weight:800}</style>
+#refreshToggle{font-size:1.25rem;font-weight:800}
+/* Background-first presentation: keep the photograph visible behind the interface. */
+header{background:rgba(7,13,24,.14)!important;backdrop-filter:none!important}
+nav button{background:rgba(12,23,40,.28)!important;box-shadow:0 4px 12px rgba(0,0,0,.08)!important}
+nav button#tab-photos.active{background:rgba(126,43,83,.42)!important}
+nav button#tab-warehouse.active{background:rgba(20,105,102,.42)!important}
+.card,#listBox,#warehouseSection,tbody tr{background:rgba(8,15,28,.14)!important;box-shadow:0 5px 16px rgba(0,0,0,.08)!important}
+#photosSection>div:first-child .filterBtn{background:rgba(18,31,52,.34)!important}
+#photosSection>div:first-child .filterBtn.active{background:rgba(145,40,91,.48)!important}
+.auto-preview{background:rgba(8,15,28,.08)!important}
+.auto-preview.preview-failed{background:transparent!important;border-color:transparent!important}
+.auto-preview .preview-note{background:rgba(5,10,20,.18);color:rgba(245,248,255,.82);text-shadow:0 1px 4px #000}
+[data-theme="light"] header{background:rgba(238,244,255,.16)!important}
+[data-theme="light"] nav button{background:rgba(245,248,255,.32)!important}
+[data-theme="light"] .card,[data-theme="light"] #listBox,[data-theme="light"] #warehouseSection,[data-theme="light"] tbody tr{background:rgba(248,250,255,.18)!important}
+</style>
 </head>
 <body data-theme="dark">
 <div id="dynamicBackground" aria-hidden="true"></div>
@@ -452,32 +467,34 @@ function reorderPreviewRows(tbody){
  }).forEach(row=>tbody.appendChild(row));
 }
 function watchPreview(frame,row,url){
- let timer=null;
+ let timer=null,started=false;
+ const wrap=row.querySelector('.auto-preview'),note=row.querySelector('.preview-note');
  const finishFailed=()=>{
   if(timer){clearTimeout(timer);timer=null;}
-  if(frame.dataset.started!=='1')return;
-  frame.dataset.started='0';
-  previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
+  if(!started)return;
+  started=false;frame.dataset.started='0';previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
   frame.src='about:blank';frame.style.display='none';
-  const wrap=row.querySelector('.auto-preview');if(wrap)wrap.classList.add('preview-failed');
-  const note=row.querySelector('.preview-note');if(note)note.textContent='网页无法在预览中打开，已停止加载；可点按钮重试或直接打开网站';
-  const button=row.querySelector('.load-preview-btn');if(button){button.disabled=false;button.textContent='重新加载预览';}
+  if(wrap)wrap.classList.add('preview-failed');
+  if(note)note.textContent='网页无法在预览中打开，已停止加载';
   reorderPreviewRows(row.parentElement);
+ };
+ const startOnce=()=>{
+  if(started)return;started=true;frame.dataset.started='1';
+  if(note)note.textContent='正在加载预览…';frame.style.display='block';
+  timer=setTimeout(finishFailed,10000);frame.src=url;
  };
  frame.addEventListener('load',()=>{
-  if(frame.dataset.started!=='1')return;
+  if(!started||frame.dataset.started!=='1')return;
   if(timer){clearTimeout(timer);timer=null;}
   previewStatus.set(url,'ok');row.dataset.previewStatus='ok';
-  const wrap=row.querySelector('.auto-preview');if(wrap)wrap.classList.remove('preview-failed');
-  const note=row.querySelector('.preview-note');if(note)note.textContent='预览已加载';
-  const button=row.querySelector('.load-preview-btn');if(button){button.disabled=false;button.textContent='重新加载预览';}
-  reorderPreviewRows(row.parentElement);
+  if(wrap)wrap.classList.remove('preview-failed');
+  if(note)note.textContent='预览已加载';reorderPreviewRows(row.parentElement);
  });
  frame.addEventListener('error',finishFailed);
- frame.startPreviewTimeout=()=>{
-  if(timer)clearTimeout(timer);
-  timer=setTimeout(finishFailed,10000);
- };
+ if('IntersectionObserver' in window){
+  const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();startOnce();}},{rootMargin:'260px 0px',threshold:0.01});
+  observer.observe(frame);
+ }else startOnce();
 }
 function siteCard([name,url,type]){
  const tr=document.createElement('tr'),td=document.createElement('td');
@@ -494,19 +511,11 @@ function siteCard([name,url,type]){
  tr.dataset.previewStatus='pending';
  if(currentTab==='photos'){
   const previewWrap=document.createElement('div');previewWrap.className='auto-preview';
-  const loadButton=document.createElement('button');loadButton.type='button';loadButton.className='load-preview-btn';loadButton.textContent='加载预览';
-  const note=document.createElement('div');note.className='preview-note';note.textContent='点击“加载预览”后显示网页';
+  const note=document.createElement('div');note.className='preview-note';note.textContent='预览等待加载…';
   const frame=document.createElement('iframe');frame.className='previewFrame';frame.loading='lazy';frame.src='about:blank';frame.style.display='none';frame.title=name+' 预览';
-  watchPreview(frame,tr,url);
-  loadButton.addEventListener('click',()=>{
-   loadButton.disabled=true;loadButton.textContent='正在加载…';
-   previewWrap.classList.remove('preview-failed');
-   note.textContent='正在加载预览…';frame.style.display='block';frame.dataset.started='1';
-   frame.startPreviewTimeout();frame.src=url;
-  });
-  previewWrap.append(loadButton,note,frame);td.appendChild(previewWrap);
+  previewWrap.append(note,frame);td.appendChild(previewWrap);watchPreview(frame,tr,url);
  }
- tr.appendChild(td);return tr;
+tr.appendChild(td);return tr;
 }
 function fillTable(id,rows){
  const tbody=document.getElementById(id);tbody.innerHTML='';
@@ -739,30 +748,8 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   return items[items.length-1];
  }
  function isAsianSource(siteUrl,source){
-  const text=(String(siteUrl||'')+' '+String(source||'')).toLowerCase();
-  return /(?:asian|asia|chinese|japanese|korean|taiwan(?:ese)?|vietnam(?:ese)?|thai|philippin|indonesian|malaysian|singaporean|hong.?kong|xiuren|buondua|jkf|jvid|aimeizz|cute.?asians|girlph|nekocosplay|mitaku|buondua\.net|jkf\.net|jvid\.com|cute-asians\.com|girlph\.com|aimeizz\.com|xiurenlu\.com|mitaku\.net|nekocosplay\.net|cosluna\.com)/i.test(text);
- }
- function updateRatingButtons(){
-  if(!controls)return;
-  controls.style.display=currentImageKey?'flex':'none';
-  const vote=Number(imageVotes[currentImageKey]||0);
-  if(likeBtn)likeBtn.classList.toggle('chosen',vote===1);
-  if(dislikeBtn)dislikeBtn.classList.toggle('chosen',vote===-1);
- }
- function rateCurrent(value){
-  if(!currentImageKey)return;
-  const old=Number(imageVotes[currentImageKey]||0);
-  if(old===value)return;
-  const next=clamp((Number(siteScores[currentSite]||0)-old+value),-20,20);
-  imageVotes[currentImageKey]=value;
-  siteScores[currentSite]=next;
-  saveRatings();
-  updateRatingButtons();
- }
- function deleteCurrentCache(source,siteUrl){
-  try{
-   if(window.AndroidBridge&&AndroidBridge.deleteCachedBackgroundImage&&/^https?:/i.test(source))AndroidBridge.deleteCachedBackgroundImage(source,siteUrl||'');
-   if(window.DesktopBridge&&DesktopBridge.deleteBackgroundImage&&/^data:image\//i.test(source))DesktopBridge.deleteBackgroundImage(source);
+   const text=(String(siteUrl||'')+' '+String(source||'')).toLowerCase();
+   return /(?:asian|asia|chinese|japanese|korean|taiwan(?:ese)?|vietnam(?:ese)?|thai|philippin|indonesian|malaysian|singaporean|hong.?kong|xiuren|buondua|jkf|jvid|aimeizz|cute.?asians|girlph|nekocosplay|mitaku|cosplay|cosplayer|gravure|cosers|coswives|cosluna|cosplayscan|everia|shypetal|pixibb|foamgirl|misskon|kaizty|taotu|xiurenlu|asianpink)/i.test(text);
   }catch(_){}
  }
  if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
@@ -881,14 +868,10 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   if(token===rotationToken)busy=false;
  };
  const isBlankArea=target=>!!(target&&target.closest)&&!target.closest('button,a,input,textarea,select,iframe,.card,table,form,header,nav,#globalPreview,#backgroundRating');
- let lastTap=null;
- document.addEventListener('pointerup',event=>{
-  if(!isBlankArea(event.target))return;
-  const now=Date.now(),point={x:event.clientX,y:event.clientY,time:now};
-  if(lastTap&&now-lastTap.time<380&&Math.hypot(point.x-lastTap.x,point.y-lastTap.y)<48){
-   lastTap=null;rotate(true);
-  }else lastTap=point;
- },{passive:true});
+ let lastTap=null,lastManualSwitchAt=0;
+ const switchOnDoubleTap=event=>{if(!isBlankArea(event.target))return;const now=Date.now();if(now-lastManualSwitchAt<650)return;lastManualSwitchAt=now;lastTap=null;rotate(true);};
+ document.addEventListener('dblclick',switchOnDoubleTap,true);
+ document.addEventListener('pointerup',event=>{if(!isBlankArea(event.target))return;const now=Date.now(),point={x:event.clientX,y:event.clientY,time:now};if(lastTap&&now-lastTap.time<450&&Math.hypot(point.x-lastTap.x,point.y-lastTap.y)<64)switchOnDoubleTap(event);else lastTap=point;},{passive:true});
  rotate();
  setInterval(()=>rotate(),5000);
 })();
