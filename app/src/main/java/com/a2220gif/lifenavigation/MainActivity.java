@@ -36,17 +36,27 @@ public class MainActivity extends Activity {
 
  private JSONArray extractImages(String html,String pageUrl){
   Set<String> found=new LinkedHashSet<>();
-  Matcher tags=Pattern.compile("<img\\b[^>]*>",Pattern.CASE_INSENSITIVE).matcher(html);
   Pattern attr=Pattern.compile("([\\w:-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))");
-  while(tags.find()&&found.size()<18){
-   java.util.Map<String,String> a=new java.util.HashMap<>();Matcher m=attr.matcher(tags.group());
+  Pattern tags=Pattern.compile("<(?:img|source|meta|link)\\b[^>]*>",Pattern.CASE_INSENSITIVE);
+  Matcher tag=tags.matcher(html);
+  while(tag.find()&&found.size()<30){
+   String raw=tag.group();java.util.Map<String,String> a=new java.util.HashMap<>();Matcher m=attr.matcher(raw);
    while(m.find()){String v=m.group(2)!=null?m.group(2):(m.group(3)!=null?m.group(3):m.group(4));a.put(m.group(1).toLowerCase(),v);}
    ArrayList<String> values=new ArrayList<>();
-   for(String k:new String[]{"data-src","data-original","data-lazy-src","src"})if(a.containsKey(k))values.add(a.get(k));
-   if(a.containsKey("srcset")){String[] parts=a.get("srcset").split(",");if(parts.length>0)values.add(parts[parts.length-1].trim().split("\\s+")[0]);}
-   for(String v:values){if(v==null||v.isEmpty()||v.startsWith("data:")||v.startsWith("blob:"))continue;try{URL u=new URL(new URL(pageUrl),v);if("https".equalsIgnoreCase(u.getProtocol())||"http".equalsIgnoreCase(u.getProtocol()))found.add(u.toString());}catch(Exception ignored){}if(found.size()>=18)break;}
+   for(String k:new String[]{"data-src","data-original","data-lazy-src","data- original","data-url","src","content","href"})if(a.containsKey(k))values.add(a.get(k));
+   String meta=(a.getOrDefault("property","")+" "+a.getOrDefault("name","")+" "+a.getOrDefault("rel","")).toLowerCase();
+   if(!(meta.contains("image")||raw.toLowerCase().startsWith("<img")||raw.toLowerCase().startsWith("<source")))continue;
+   if(a.containsKey("srcset")){String[] parts=a.get("srcset").split(",");for(String part:parts){String[] bits=part.trim().split("\\s+");if(bits.length>0)values.add(bits[0]);}}
+   for(String v:values)addImageCandidate(found,pageUrl,v);
   }
-  JSONArray out=new JSONArray();for(String v:found)out.put(v);return out;
+  Matcher css=Pattern.compile("background-image\\s*:\\s*url\\(['\\"]?([^'\\")]+)['\\"]?\\)",Pattern.CASE_INSENSITIVE).matcher(html);
+  while(css.find()&&found.size()<30)addImageCandidate(found,pageUrl,css.group(1));
+  JSONArray out=new JSONArray();for(String v:found){out.put(v);if(out.length()>=30)break;}return out;
+ }
+ private void addImageCandidate(Set<String> found,String pageUrl,String value){
+  if(value==null)return;String v=value.trim().replace("&amp;","&");
+  if(v.isEmpty()||v.startsWith("data:")||v.startsWith("blob:")||v.startsWith("javascript:"))return;
+  try{URL u=new URL(new URL(pageUrl),v);String protocol=u.getProtocol();if("https".equalsIgnoreCase(protocol)||"http".equalsIgnoreCase(protocol))found.add(u.toString());}catch(Exception ignored){}
  }
  private void fetchImages(String pageUrl,String requestId){
   backgroundExecutor.execute(()->{
