@@ -56,12 +56,11 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
   <button id="themeToggle">🌙</button>
 </header>
 <div id="globalPreview" style="display:none;">
-  <div class="closeBtn" onclick="document.getElementById('globalPreview').style.display='none'">×</div>
+  <div class="closeBtn" onclick="closePreview()">×</div>
   <div class="url" id="previewUrl"></div>
   <iframe class="previewFrame" id="previewFrame" src="about:blank" style="width:100%; height:200px; border:none;"></iframe>
 </div>
 <nav>
-  <button id="tab-all" class="active">综合导航</button>
   <button id="tab-photos">私房写真</button>
   <button id="tab-warehouse">数据仓库</button>
 </nav>
@@ -69,12 +68,7 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
   <!-- 列表卡片 -->
   <div id="listBox" class="card">
     <input id="searchInput" type="search" placeholder="搜索网站名称或网址…">
-    <!-- 综合导航 -->
-    <table id="tableAll" style="display:block;">
-      <thead><tr><th>网站名称</th></tr></thead>
-      <tbody id="tbodyAll"></tbody>
-    </table>
-    <!-- 私房写真 -->
+<!-- 私房写真 -->
     <div id="photosSection" style="display:none;">
       <!-- 过滤按钮组 -->
       <div style="display:flex;gap:1rem;margin-bottom:1rem;">
@@ -178,77 +172,26 @@ function saveData(){localStorage.setItem('siteData',JSON.stringify(sites));}
 /* ===================== 渲染 ===================== */
 let favorites=JSON.parse(localStorage.getItem('siteFavorites')||'[]');
 function matchesSearch(row){const q=(document.getElementById('searchInput')?.value||'').trim().toLowerCase();return !q||row[0].toLowerCase().includes(q)||row[1].toLowerCase().includes(q);}
-const previewStatus=new Map();
-function reorderPreviewRows(tbody){
- [...tbody.children].sort((a,b)=>{
-  const rank={ok:0,pending:1,blocked:2};
-  return (rank[a.dataset.previewStatus]??1)-(rank[b.dataset.previewStatus]??1);
- }).forEach(row=>tbody.appendChild(row));
-}
-function watchPreview(frame,row,url){
- let timer=null,started=false,finished=false;
- const start=()=>{
-  if(started)return;started=true;
-  timer=setTimeout(()=>{
-   if(finished)return;
-   finished=true;previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
-   const note=row.querySelector('.preview-note');if(note)note.textContent='可能无法嵌入，已自动排到后面';
-   reorderPreviewRows(row.parentElement);
-  },15000);
- };
- const observer=new IntersectionObserver(entries=>{
-  if(entries.some(e=>e.isIntersecting)){start();observer.disconnect();}
- });
- observer.observe(frame);
- frame.addEventListener('load',()=>{
-  if(finished)return;finished=true;if(timer)clearTimeout(timer);
-  previewStatus.set(url,'ok');row.dataset.previewStatus='ok';
-  const note=row.querySelector('.preview-note');if(note)note.textContent='预览已加载';
-  reorderPreviewRows(row.parentElement);
- });
- frame.addEventListener('error',()=>{
-  if(finished)return;finished=true;if(timer)clearTimeout(timer);
-  previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
-  const note=row.querySelector('.preview-note');if(note)note.textContent='预览加载失败，已自动排到后面';
-  reorderPreviewRows(row.parentElement);
- });
-}
 function siteCard([name,url,type]){
- const tr=document.createElement('tr'),td=document.createElement('td');
- const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
- const badge=document.createElement('span');badge.className='badge'+(type==='adult'?' adult':'');badge.textContent=type==='adult'?'COS写真 18+':'COS写真';title.appendChild(badge);
- const link=document.createElement('a');link.className='site-url';link.href=url;link.target='_blank';link.rel='noopener';link.textContent=url;
- const actions=document.createElement('div');actions.className='site-actions';
- const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='打开网站';
- if(currentTab!=='photos'){
+  const tr=document.createElement('tr'),td=document.createElement('td');
+  const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
+  const badge=document.createElement('span');badge.className='badge'+(type==='adult'?' adult':'');badge.textContent=type==='adult'?'COS写真 18+':'COS写真';title.appendChild(badge);
+  const link=document.createElement('a');link.className='site-url';link.href=url;link.target='_blank';link.rel='noopener';link.textContent=url;
+  const actions=document.createElement('div');actions.className='site-actions';
+  const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='打开网站';
   const preview=document.createElement('button');preview.type='button';preview.textContent='预览';preview.addEventListener('click',()=>openPreview(url));actions.append(open,preview);
- }else{
-  actions.append(open);
- }
- const fav=document.createElement('button');fav.className='favorite';fav.type='button';fav.textContent=favorites.includes(url)?'★ 已收藏':'☆ 收藏';
- fav.addEventListener('click',()=>{favorites=favorites.includes(url)?favorites.filter(x=>x!==url):[...favorites,url];localStorage.setItem('siteFavorites',JSON.stringify(favorites));renderCurrent();});
- const del=document.createElement('button');del.className='delBtn';del.type='button';del.textContent='删除';del.addEventListener('click',()=>deleteRow(name));
- actions.append(fav,del);td.append(title,link,actions);
- if(currentTab==='photos'){
-  const wrap=document.createElement('div');wrap.className='auto-preview';
-  const note=document.createElement('div');note.className='preview-note';note.textContent='正在自动加载预览…';
-  const frame=document.createElement('iframe');frame.className='previewFrame';frame.loading='lazy';frame.src=url;frame.title=name+' 自动预览';frame.referrerPolicy='no-referrer';
-  wrap.append(note,frame);td.append(wrap);tr.dataset.previewStatus=previewStatus.get(url)||'pending';watchPreview(frame,tr,url);
- }else{tr.dataset.previewStatus='pending';}
- tr.appendChild(td);return tr;
+  const fav=document.createElement('button');fav.className='favorite';fav.type='button';fav.textContent=favorites.includes(url)?'★ 已收藏':'☆ 收藏';
+  fav.addEventListener('click',()=>{favorites=favorites.includes(url)?favorites.filter(x=>x!==url):[...favorites,url];localStorage.setItem('siteFavorites',JSON.stringify(favorites));renderCurrent();});
+  const del=document.createElement('button');del.className='delBtn';del.type='button';del.textContent='删除';del.addEventListener('click',()=>deleteRow(name));
+  actions.append(fav,del);td.append(title,link,actions);tr.appendChild(td);return tr;
 }
 function fillTable(id,rows){
- const tbody=document.getElementById(id);tbody.innerHTML='';
- rows.filter(matchesSearch).sort((a,b)=>{
-  const rank={ok:0,pending:1,blocked:2};
-  const diff=(rank[previewStatus.get(a[1])]??1)-(rank[previewStatus.get(b[1])]??1);
-  return diff||a[0].localeCompare(b[0]);
- }).forEach(r=>tbody.appendChild(siteCard(r)));
+  const tbody=document.getElementById(id);tbody.innerHTML='';
+  rows.filter(matchesSearch).forEach(r=>tbody.appendChild(siteCard(r)));
 }
-function renderAll(){fillTable('tbodyAll',sites);}
 function renderAdult(){fillTable('tbodyAdult',sites.filter(r=>r[2]==='adult'));}
 function renderNormal(){fillTable('tbodyNormal',sites.filter(r=>r[2]==='normal'));}
-function renderCurrent(){if(currentTab==='photos'){renderAdult();renderNormal();}else renderAll();}
+function renderCurrent(){if(currentTab==='photos'){renderAdult();renderNormal();}}
 /* ===================== 新增行 ===================== */
 function addRow(){
   const name=document.getElementById('addName').value.trim();
@@ -301,44 +244,41 @@ function showView(view){
 
 /* ===================== 全局预览控制 ===================== */
 function openPreview(url){
-  document.getElementById('globalPreview').style.display='block';
-  document.getElementById('previewUrl').textContent=url;
-  document.getElementById('previewFrame').src=url;
+   const panel=document.getElementById('globalPreview');
+   const frame=document.getElementById('previewFrame');
+   panel.style.display='flex';
+   document.getElementById('previewUrl').textContent=url;
+   if(frame.dataset.loadedUrl!==url){frame.src=url;frame.dataset.loadedUrl=url;}
+}
+function closePreview(){
+   const panel=document.getElementById('globalPreview');
+   const frame=document.getElementById('previewFrame');
+   panel.style.display='none';
+   frame.src='about:blank';
+   delete frame.dataset.loadedUrl;
 }
 
-/* ===================== 选项卡 ===================== */
-const tabAll=document.getElementById('tab-all');
+/* ===================== 页面切换 ===================== */
 const tabPhotos=document.getElementById('tab-photos');
 const tabWarehouse=document.getElementById('tab-warehouse');
 const warehouseSection=document.getElementById('warehouseSection');
-const formBox=document.getElementById('formBox');
 const listBox=document.getElementById('listBox');
 const photosSection=document.getElementById('photosSection');
-const tableAll=document.getElementById('tableAll');
-let currentTab='all';
-function showAll(){
-  currentTab='all';
-  tabAll.classList.add('active');tabPhotos.classList.remove('active');tabWarehouse.classList.remove('active');
-  warehouseSection.style.display='none';
-  tableAll.style.display='block';
-  photosSection.style.display='none';
-  renderAll();
-}
+let currentTab='photos';
 function showPhotos(){
   currentTab='photos';
-  tabAll.classList.remove('active');tabPhotos.classList.add('active');tabWarehouse.classList.remove('active');
+  tabPhotos.classList.add('active');tabWarehouse.classList.remove('active');
   warehouseSection.style.display='none';
-  tableAll.style.display='none';
+  listBox.style.display='block';
   photosSection.style.display='block';
   renderAdult();renderNormal();
-  showView('adult');
+  showView(currentPhotoView);
 }
-tabAll.addEventListener('click',showAll);
 tabPhotos.addEventListener('click',showPhotos);
 tabWarehouse.addEventListener('click',showWarehouse);
-showAll();
+showPhotos();
 
-
+/* ===================== 数据仓库 ===================== */
 /* ===================== 数据仓库 ===================== */
 let warehouseDB=null;
 function openWarehouseDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('LifeNavigationWarehouse',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('files'))req.result.createObjectStore('files',{keyPath:'id',autoIncrement:true});};req.onsuccess=()=>{warehouseDB=req.result;resolve(warehouseDB);};req.onerror=()=>reject(req.error);});}
@@ -347,7 +287,7 @@ function fileSize(n){return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<
 async function renderWarehouse(){try{const all=await warehouseTx('readonly',s=>s.getAll()),q=document.getElementById('warehouseSearch').value.trim().toLowerCase(),files=all.filter(f=>f.name.toLowerCase().includes(q)).sort((a,b)=>b.savedAt-a.savedAt);document.getElementById('warehouseCount').textContent=all.length+' 个文件';const list=document.getElementById('warehouseList');list.innerHTML='';if(!files.length){list.innerHTML='<div class="file-empty">'+(all.length?'没有找到匹配的文件。':'还没有保存文件，点击“添加文件”开始。')+'</div>';return;}files.forEach(f=>{const item=document.createElement('div');item.className='file-item';const name=document.createElement('div');name.style.fontWeight='700';name.textContent=f.name;const meta=document.createElement('div');meta.className='file-meta';meta.textContent=(f.type||'未知类型')+' · '+fileSize(f.size)+' · '+new Date(f.savedAt).toLocaleString();const actions=document.createElement('div');actions.className='file-actions';const down=document.createElement('button');down.textContent='下载';down.onclick=()=>downloadWarehouseFile(f);const rename=document.createElement('button');rename.textContent='重命名';rename.onclick=async()=>{const n=prompt('请输入新的文件名称：',f.name);if(n&&n.trim()){f.name=n.trim();await warehouseTx('readwrite',s=>s.put(f));renderWarehouse();}};const del=document.createElement('button');del.textContent='删除';del.onclick=async()=>{if(confirm('确定删除文件“'+f.name+'”吗？')){await warehouseTx('readwrite',s=>s.delete(f.id));renderWarehouse();}};actions.append(down,rename,del);item.append(name,meta,actions);list.appendChild(item);});}catch(e){document.getElementById('warehouseList').textContent='读取文件仓库失败，请重新打开应用。';}}
 async function addWarehouseFiles(files){for(const file of Array.from(files)){await warehouseTx('readwrite',s=>s.add({name:file.name,type:file.type||'未知类型',size:file.size,savedAt:Date.now(),blob:file}));}renderWarehouse();}
 function downloadWarehouseFile(f){const reader=new FileReader();reader.onload=()=>{const b64=String(reader.result).split(',')[1];if(window.AndroidBridge&&AndroidBridge.saveFile){AndroidBridge.saveFile(f.name,f.type||'application/octet-stream',b64);}else{const a=document.createElement('a');a.href=URL.createObjectURL(f.blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}};reader.readAsDataURL(f.blob);}
-function showWarehouse(){currentTab='warehouse';tabAll.classList.remove('active');tabPhotos.classList.remove('active');tabWarehouse.classList.add('active');tableAll.style.display='none';photosSection.style.display='none';warehouseSection.style.display='block';renderWarehouse();}
+function showWarehouse(){currentTab='warehouse';tabPhotos.classList.remove('active');tabWarehouse.classList.add('active');listBox.style.display='none';photosSection.style.display='none';warehouseSection.style.display='block';renderWarehouse();}
 document.getElementById('chooseFilesBtn').addEventListener('click',()=>document.getElementById('warehouseFileInput').click());
 document.getElementById('warehouseFileInput').addEventListener('change',async e=>{if(e.target.files.length){try{await addWarehouseFiles(e.target.files);e.target.value='';}catch(err){alert('保存失败，可能是手机存储空间不足。');}}});
 document.getElementById('warehouseSearch').addEventListener('input',renderWarehouse);
@@ -355,11 +295,7 @@ document.getElementById('warehouseSearch').addEventListener('input',renderWareho
 /* ===================== 删除 ===================== */
 function deleteRow(name){
   sites=sites.filter(s=>s[0]!==name);
-  if(currentTab==='photos'){
-    renderAdult();renderNormal();
-  }else{
-    renderAll();
-  }
+  renderAdult();renderNormal();
   saveData();
 }
 
