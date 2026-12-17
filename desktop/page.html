@@ -354,6 +354,19 @@ function openPreview(url){
   document.getElementById('previewFrame').src=url;
 }
 
+function cacheSettingEnabled(){return localStorage.getItem('imageCacheEnabled')!=='false';}
+function updateImageCacheControls(){
+ const host=document.querySelector('#photosSection>div:first-child');if(!host||document.getElementById('imageCacheToggle'))return;
+ const style='border:1px solid #58749e;border-radius:12px;padding:10px 13px;background:#203553;color:#e4edff;font-weight:700';
+ const toggle=document.createElement('button');toggle.id='imageCacheToggle';toggle.type='button';toggle.style.cssText=style;
+ const refresh=()=>{toggle.textContent='图片缓存：'+(cacheSettingEnabled()?'开启':'关闭');};
+ toggle.addEventListener('click',()=>{localStorage.setItem('imageCacheEnabled',cacheSettingEnabled()?'false':'true');refresh();});refresh();host.appendChild(toggle);
+ const action=document.createElement('button');action.type='button';action.style.cssText=style;
+ action.textContent=window.AndroidBridge?'导出图片缓存':'打开图片缓存文件夹';
+ action.addEventListener('click',()=>{if(window.AndroidBridge&&AndroidBridge.exportImageCache)AndroidBridge.exportImageCache();else if(window.DesktopBridge&&DesktopBridge.openImageCacheFolder)DesktopBridge.openImageCacheFolder();});
+ host.appendChild(action);
+}
+
 /* ===================== 选项卡 ===================== */
 const tabPhotos=document.getElementById('tab-photos');
 const tabWarehouse=document.getElementById('tab-warehouse');
@@ -373,6 +386,7 @@ function showPhotos(){
 tabPhotos.addEventListener('click',showPhotos);
 tabWarehouse.addEventListener('click',showWarehouse);
 showPhotos();
+updateImageCacheControls();
 
 
 /* ===================== 数据仓库 ===================== */
@@ -423,8 +437,11 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   const img=new Image();
   img.onload=()=>{
    if(img.naturalWidth<260||img.naturalHeight<180||img.naturalWidth/img.naturalHeight<=1.18){busy=false;return;}
-   layer.style.backgroundImage='url("'+source.replace(/["\\]/g,'\\$&')+'")';
-   lastImage=source;busy=false;
+   layer.style.backgroundImage='url("'+source.replace(/["\\]/g,'\\layer.style.backgroundImage='url("'+source.replace(/["\\]/g,'\\$&')+'")';
+   lastImage=source;busy=false;')+'")';
+   lastImage=source;
+   if(cacheSettingEnabled()&&window.DesktopBridge&&DesktopBridge.saveBackgroundImage)DesktopBridge.saveBackgroundImage(source);
+   busy=false;
   };
   img.onerror=()=>{busy=false;};
   img.src=source;
