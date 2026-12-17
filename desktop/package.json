@@ -24,7 +24,8 @@
       "page.html",
       "README.txt",
       "image-crawler.js",
-      "private-server.js"
+      "private-server.js",
+      "backgrounds/**/*"
     ],
     "win": {
       "target": [
