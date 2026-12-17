@@ -173,12 +173,28 @@ const defaultData=[
 let sites=loadData();
 
 /* ===================== 本地存储 ===================== */
-function loadData(){
-  const s=localStorage.getItem('siteData');
-  if(s){try{return JSON.parse(s);}catch(e){console.warn('存储内容错误',e);}}
-  return [...defaultData];
+function normalizeSiteUrl(value){
+ try{
+  const u=new URL(value.trim());u.hostname=u.hostname.toLowerCase();u.hash='';
+  if(u.pathname.length>1)u.pathname=u.pathname.replace(/\\/+$/,'');
+  return u.toString().replace(/\\/$/,'');
+ }catch(e){return value.trim().replace(/\\s+/g,'').replace(/\\/+$/,'').toLowerCase();}
 }
-function saveData(){localStorage.setItem('siteData',JSON.stringify(sites));}
+function removeDuplicateSites(rows){
+ const seen=new Set();
+ return rows.filter(row=>{
+  if(!Array.isArray(row)||row.length<2)return false;
+  const key=normalizeSiteUrl(String(row[1]||''));
+  if(!key||seen.has(key))return false;
+  seen.add(key);return true;
+ });
+}
+function loadData(){
+ const s=localStorage.getItem('siteData');
+ if(s){try{return removeDuplicateSites(JSON.parse(s));}catch(e){console.warn('存储内容错误',e);}}
+ return removeDuplicateSites([...defaultData]);
+}
+function saveData(){sites=removeDuplicateSites(sites);localStorage.setItem('siteData',JSON.stringify(sites));}
 
 /* ===================== 渲染 ===================== */
 let favorites=JSON.parse(localStorage.getItem('siteFavorites')||'[]');
@@ -257,9 +273,12 @@ function renderCurrent(){if(currentTab==='photos'){renderAdult();renderNormal();
 /* ===================== 新增行 ===================== */
 function addRow(){
   const name=document.getElementById('addName').value.trim();
-  const url=document.getElementById('addURL').value.trim();
+  let url=document.getElementById('addURL').value.trim();
   if(!name||!url){alert('请完整填写名称与链接');return;}
-  if(sites.some(r=>r[1]===url)){alert('链接已存在');return;}
+  if(!/^https?:\\/\\//i.test(url))url='https://'+url;
+  try{url=new URL(url).toString();}catch(e){alert('网址格式不正确，请检查后再添加');return;}
+  const urlKey=normalizeSiteUrl(url);
+  if(sites.some(r=>normalizeSiteUrl(String(r[1]||''))===urlKey)){alert('这个网址已经添加过了，不会重复保存。');return;}
   const category=currentTab==='photos'?currentPhotoView:'normal';
   sites.push([name,url,category]);
   if(currentTab==='photos'){
