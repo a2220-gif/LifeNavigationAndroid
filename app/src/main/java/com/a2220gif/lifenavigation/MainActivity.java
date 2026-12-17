@@ -43,14 +43,14 @@ public class MainActivity extends Activity {
    String raw=tag.group();java.util.Map<String,String> a=new java.util.HashMap<>();Matcher m=attr.matcher(raw);
    while(m.find()){String v=m.group(2)!=null?m.group(2):(m.group(3)!=null?m.group(3):m.group(4));a.put(m.group(1).toLowerCase(),v);}
    ArrayList<String> values=new ArrayList<>();
-   for(String k:new String[]{"data-src","data-original","data-lazy-src","data- original","data-url","src","content","href"})if(a.containsKey(k))values.add(a.get(k));
+   for(String k:new String[]{"data-src","data-original","data-lazy-src","data-url","src","content","href"})if(a.containsKey(k))values.add(a.get(k));
    String meta=(a.getOrDefault("property","")+" "+a.getOrDefault("name","")+" "+a.getOrDefault("rel","")).toLowerCase();
    if(!(meta.contains("image")||raw.toLowerCase().startsWith("<img")||raw.toLowerCase().startsWith("<source")))continue;
    if(a.containsKey("srcset")){String[] parts=a.get("srcset").split(",");for(String part:parts){String[] bits=part.trim().split("\\s+");if(bits.length>0)values.add(bits[0]);}}
    for(String v:values)addImageCandidate(found,pageUrl,v);
   }
-  Matcher css=Pattern.compile("background-image\\s*:\\s*url\\(['\\"]?([^'\\")]+)['\\"]?\\)",Pattern.CASE_INSENSITIVE).matcher(html);
-  while(css.find()&&found.size()<30)addImageCandidate(found,pageUrl,css.group(1));
+  Matcher css=Pattern.compile("background-image\\\\s*:\\\\s*url\\\\(([^)]+)\\\\)",Pattern.CASE_INSENSITIVE).matcher(html);
+  while(css.find()&&found.size()<30){String v=css.group(1).trim();if(v.length()>1&&(v.startsWith("\\\"")||v.startsWith("'")))v=v.substring(1,v.length()-1);addImageCandidate(found,pageUrl,v);}
   JSONArray out=new JSONArray();for(String v:found){out.put(v);if(out.length()>=30)break;}return out;
  }
  private void addImageCandidate(Set<String> found,String pageUrl,String value){
