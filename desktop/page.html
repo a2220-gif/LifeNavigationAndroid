@@ -57,34 +57,31 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
   main,nav{max-width:1360px}
   tbody{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+.header-actions{display:flex;align-items:center;gap:9px}
+.header-actions button{width:42px;height:42px;border:1px solid #3b5278;border-radius:14px;background:#172945;color:#dce9ff;font-size:1.1rem}
+.add-menu{position:fixed;z-index:120;top:calc(72px + env(safe-area-inset-top));right:12px;width:min( min(92vw,420px), calc(100vw - 24px));max-height:calc(100vh - 100px - env(safe-area-inset-top));overflow:auto;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 55px #0008;opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .18s,transform .18s,visibility .18s}
+.add-menu.open{opacity:1;visibility:visible;transform:translateY(0)}
+.add-menu-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font-size:1rem}
+.add-menu-head button{width:36px;height:36px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font-size:1.4rem}
+.add-menu #formBox{margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+.menu-backdrop{position:fixed;inset:0;z-index:110;background:#02081766}
+.add-menu form{grid-template-columns:1fr}
+[data-theme="light"] .add-menu{background:#fff;border-color:#d8e0ee}
+[data-theme="light"] .add-menu-head button{color:#1c2940}
 </style>
 </head>
 <body data-theme="dark">
 <header>
   <h1>生活导航</h1>
-  <button id="themeToggle">🌙</button>
+  <div class="header-actions">
+    <button id="menuToggle" type="button" aria-label="打开菜单" aria-expanded="false">☰</button>
+    <button id="themeToggle" type="button" aria-label="切换主题">🌙</button>
+  </div>
 </header>
-<div id="globalPreview" style="display:none;">
-  <div class="closeBtn" onclick="closePreview()">×</div>
-  <div class="url" id="previewUrl"></div>
-  <iframe class="previewFrame" id="previewFrame" src="about:blank" style="width:100%; height:200px; border:none;"></iframe>
-</div>
-<nav>
-  <button id="tab-photos">私房写真</button>
-  <button id="tab-warehouse">数据仓库</button>
-</nav>
-<main>
-  <!-- 列表卡片 -->
-  <div id="listBox" class="card">
-    <input id="searchInput" type="search" placeholder="搜索网站名称或网址…">
-<!-- 私房写真 -->
-    <div id="photosSection" style="display:none;">
-      <!-- 过滤按钮组 -->
-      <div style="display:flex;gap:1rem;margin-bottom:1rem;">
-        <button id="btnAdult" class="filterBtn active" data-view="adult">COS 写真 18+</button>
-        <button id="btnNormal" class="filterBtn" data-view="normal">COS 写真</button>
-      </div>
-      <!-- 私房写真新增网站 -->
+<div id="menuBackdrop" class="menu-backdrop" style="display:none;"></div>
+<aside id="addMenu" class="add-menu" aria-hidden="true">
+  <div class="add-menu-head"><strong>新增网址</strong><button id="menuClose" type="button" aria-label="关闭菜单">×</button></div>
   <div id="formBox" class="card">
     <form id="addForm" onsubmit="event.preventDefault(); addRow();">
       <label>网站名称：
@@ -97,6 +94,25 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
       <button type="submit">新增</button>
     </form>
 
+      </div>
+</aside>
+<div id="globalPreview" style="display:none;">
+  <div class="closeBtn" onclick="closePreview()">×</div>
+  <div class="url" id="previewUrl"></div>
+  <iframe class="previewFrame" id="previewFrame" src="about:blank" style="width:100%; height:200px; border:none;"></iframe>
+</div>
+<nav>
+  <button id="tab-photos">私房写真</button>
+  <button id="tab-warehouse">数据仓库</button>
+</nav>
+<main>
+  <!-- 列表卡片 -->
+  <div id="listBox" class="card">\n<!-- 私房写真 -->
+    <div id="photosSection" style="display:none;">
+      <!-- 过滤按钮组 -->
+      <div style="display:flex;gap:1rem;margin-bottom:1rem;">
+        <button id="btnAdult" class="filterBtn active" data-view="adult">COS 写真 18+</button>
+        <button id="btnNormal" class="filterBtn" data-view="normal">COS 写真</button>
       </div>
       <!-- 成人站点表格（默认可见） -->
       <table id="tableAdult" style="display:block;">
@@ -180,7 +196,7 @@ function saveData(){localStorage.setItem('siteData',JSON.stringify(sites));}
 
 /* ===================== 渲染 ===================== */
 let favorites=JSON.parse(localStorage.getItem('siteFavorites')||'[]');
-function matchesSearch(row){const q=(document.getElementById('searchInput')?.value||'').trim().toLowerCase();return !q||row[0].toLowerCase().includes(q)||row[1].toLowerCase().includes(q);}
+function matchesSearch(row){return true;}
 function siteCard([name,url,type]){
   const tr=document.createElement('tr'),td=document.createElement('td');
   const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
@@ -215,7 +231,7 @@ function addRow(){
   }
   saveData();
   document.getElementById('addName').value='';
-  document.getElementById('addURL').value='';
+  document.getElementById('addURL').value='';\n  closeAddMenu();
 }
 
 /* ===================== 主题切换 ===================== */
@@ -248,6 +264,23 @@ function showView(view){
     document.getElementById('btnNormal').classList.add('active');
   }
 }
+
+/* ===================== 新增网址菜单 ===================== */
+const addMenu=document.getElementById('addMenu');
+const menuBackdrop=document.getElementById('menuBackdrop');
+function openAddMenu(){
+  addMenu.classList.add('open');menuBackdrop.style.display='block';
+  addMenu.setAttribute('aria-hidden','false');
+  document.getElementById('menuToggle').setAttribute('aria-expanded','true');
+}
+function closeAddMenu(){
+  addMenu.classList.remove('open');menuBackdrop.style.display='none';
+  addMenu.setAttribute('aria-hidden','true');
+  document.getElementById('menuToggle').setAttribute('aria-expanded','false');
+}
+document.getElementById('menuToggle').addEventListener('click',openAddMenu);
+document.getElementById('menuClose').addEventListener('click',closeAddMenu);
+menuBackdrop.addEventListener('click',closeAddMenu);
 
 /* ===================== 全局预览控制 ===================== */
 function openPreview(url){
@@ -308,7 +341,7 @@ function deleteRow(name){
 
 /* ===================== 给过滤按钮绑定点击事件 ===================== */
 document.getElementById('themeToggle').addEventListener('click',toggleTheme);
-document.getElementById('searchInput').addEventListener('input',renderCurrent);
+
 document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
 document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
 </script>
