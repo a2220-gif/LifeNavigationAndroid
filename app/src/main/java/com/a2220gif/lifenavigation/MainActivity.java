@@ -49,8 +49,8 @@ public class MainActivity extends Activity {
    if(a.containsKey("srcset")){String[] parts=a.get("srcset").split(",");for(String part:parts){String[] bits=part.trim().split("\\s+");if(bits.length>0)values.add(bits[0]);}}
    for(String v:values)addImageCandidate(found,pageUrl,v);
   }
-  Matcher css=Pattern.compile("background-image\\\\s*:\\\\s*url\\\\(([^)]+)\\\\)",Pattern.CASE_INSENSITIVE).matcher(html);
-  while(css.find()&&found.size()<30){String v=css.group(1).trim();if(v.length()>1&&(v.startsWith("\\\"")||v.startsWith("'")))v=v.substring(1,v.length()-1);addImageCandidate(found,pageUrl,v);}
+  Matcher css=Pattern.compile("background-image\\s*:\\s*url\\(([^)]+)\\)",Pattern.CASE_INSENSITIVE).matcher(html);
+  while(css.find()&&found.size()<30){String v=css.group(1).trim();if(v.length()>1&&((v.startsWith("\"")&&v.endsWith("\""))||(v.startsWith("'")&&v.endsWith("'"))))v=v.substring(1,v.length()-1);addImageCandidate(found,pageUrl,v);}
   JSONArray out=new JSONArray();for(String v:found){out.put(v);if(out.length()>=30)break;}return out;
  }
  private void addImageCandidate(Set<String> found,String pageUrl,String value){
