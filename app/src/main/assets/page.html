@@ -7,7 +7,7 @@
 <style>
 :root{color-scheme:dark;--bg:#090f1d;--panel:#111c30;--text:#e8eefc;--muted:#9aabc7;--line:#263653;--blue:#4f8cff;--gold:#f4c66a;--radius:18px}
 *{box-sizing:border-box}html{font-family:system-ui,-apple-system,"Noto Sans",Arial,sans-serif;background:var(--bg);color:var(--text)}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#1b3765 0,transparent 48%),var(--bg);color:var(--text)}
+body{margin:0;min-height:100vh;background:linear-gradient(rgba(9,15,29,.78),rgba(9,15,29,.86)),var(--bg-image,none),radial-gradient(ellipse at 50% -20%,#1b3765 0,transparent 48%),var(--bg);background-attachment:fixed,fixed,scroll,scroll;background-size:cover,cover,auto,auto;color:var(--text)}
 button,input{font:inherit}button{cursor:pointer}
 header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:calc(16px + env(safe-area-inset-top)) 18px 16px;background:rgba(9,15,29,.94);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
 header h1{font-size:1.25rem;letter-spacing:.04em;margin:0;font-weight:750}header h1:before{content:"✦";color:#76a8ff;margin-right:9px}
@@ -34,7 +34,7 @@ tbody tr:hover{border-color:#5b8fe5;transform:translateY(-1px)}td{display:block;
 #globalPreview{position:fixed;inset:0 0 auto;height:55vh;background:#101a2b;border-bottom:1px solid var(--line);display:none;flex-direction:column;padding:10px;z-index:99}
 #globalPreview .closeBtn{font-size:1.5rem;text-align:right;color:white}.previewFrame{flex:1;border:0}
 [data-theme="light"]{color-scheme:light;--bg:#f2f5fb;--panel:#fff;--text:#1c2940;--muted:#64748b;--line:#d8e0ee}
-body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 0,transparent 48%),#f2f5fb;color:#1c2940}
+body[data-theme="light"]{background:linear-gradient(rgba(242,245,251,.78),rgba(242,245,251,.86)),var(--bg-image,none),radial-gradient(ellipse at 50% -20%,#dce9ff 0,transparent 48%),#f2f5fb;background-attachment:fixed,fixed,scroll,scroll;background-size:cover,cover,auto,auto;color:#1c2940}
 [data-theme="light"] header{background:rgba(245,248,255,.94)}
 [data-theme="light"] .card{background:#fff;border-color:#d8e0ee;box-shadow:0 10px 28px #20385a12}
 [data-theme="light"] nav button,[data-theme="light"] .filterBtn{background:#fff;color:#52627b;border-color:#d8e0ee}
@@ -124,7 +124,27 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
     <div id="warehouseList"><div class="file-empty">还没有保存文件，点击“添加文件”开始。</div></div>
   </section>
 </main>
+<script src="backgrounds/manifest.js"></script>
 <script>
+/* ===================== 本地背景图库轮换 ===================== */
+(function(){
+  const items=Array.isArray(window.LIFE_NAV_BACKGROUND_MANIFEST)?window.LIFE_NAV_BACKGROUND_MANIFEST:[];
+  if(!items.length)return;
+  const valid=items.filter(x=>x&&/^[a-f0-9]{64}\\.(?:jpg|jpeg|png|webp)$/i.test(x.file||""));
+  if(!valid.length)return;
+  let current=-1;
+  function rotate(){
+    if(valid.length===1&&current===0)return;
+    let next=Math.floor(Math.random()*valid.length);
+    if(valid.length>1&&next===current)next=(next+1)%valid.length;
+    const item=valid[next],probe=new Image();
+    probe.onload=()=>{document.body.style.setProperty("--bg-image",'url("backgrounds/'+item.file+'")');current=next;document.body.dataset.backgroundSource=item.sourcePage||"";};
+    probe.src="backgrounds/"+item.file;
+  }
+  rotate();
+  setInterval(rotate,8*60*1000);
+})();
+
 /* ===================== 数据 ===================== */
 const defaultData=[
   /* COS 写真 18+ */
