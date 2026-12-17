@@ -60,6 +60,10 @@ function imageDimensions(b) {
   if (b.length >= 30 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') {
     const kind = b.toString('ascii', 12, 16);
     if (kind === 'VP8X') return { w: 1 + b.readUIntLE(24, 3), h: 1 + b.readUIntLE(27, 3) };
+    if (kind === 'VP8L' && b[20] === 0x2f && b.length >= 25) {
+      const bits = b.readUInt32LE(21);
+      return { w: 1 + (bits & 0x3fff), h: 1 + ((bits >>> 14) & 0x3fff) };
+    }
     if (kind === 'VP8 ') {
       const marker = b.indexOf(Buffer.from([0x9d,0x01,0x2a]), 20);
       if (marker >= 0 && marker + 7 <= b.length) return { w: b.readUInt16LE(marker + 3) & 0x3fff, h: b.readUInt16LE(marker + 5) & 0x3fff };
