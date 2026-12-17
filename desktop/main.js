@@ -5,6 +5,9 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 const { fetchBackgroundImage } = require('./image-crawler');
+const { createPrivateServer } = require('./private-server');
+let privateServer = null;
+ipcMain.handle('private-server:get-info', () => privateServer ? privateServer.getInfo() : { status: 'stopped' });
 function imageCacheDir(){return path.join(process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(app.getPath('exe')),'图片缓存');}
 ipcMain.handle('background:get-image', async (_event, pageUrl) => fetchBackgroundImage(pageUrl));
 ipcMain.handle('background:save-image', async (_event, dataUrl, siteUrl) => {
@@ -45,5 +48,6 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith('https://')||url.startsWith('http://'))shell.openExternal(url);return {action:'deny'};});
   win.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith('file://')){event.preventDefault();if(url.startsWith('https://')||url.startsWith('http://'))shell.openExternal(url);}});
 }
-app.whenReady().then(()=>{app.setAppUserModelId('com.a2220gif.lifenavigation.desktop');createWindow();app.on('activate',()=>{if(BrowserWindow.getAllWindows().length===0)createWindow();});});
+app.whenReady().then(()=>{app.setAppUserModelId('com.a2220gif.lifenavigation.desktop');privateServer=createPrivateServer({app});createWindow();app.on('activate',()=>{if(BrowserWindow.getAllWindows().length===0)createWindow();});});
 app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});
+app.on('before-quit',()=>{try{privateServer?.server.close();}catch(_){}});
