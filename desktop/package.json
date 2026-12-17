@@ -22,7 +22,8 @@
       "preload.js",
       "main.js",
       "page.html",
-      "README.txt"
+      "README.txt",
+      "image-crawler.js"
     ],
     "win": {
       "target": [
