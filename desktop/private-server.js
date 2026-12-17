@@ -16,7 +16,21 @@ function createPrivateServer({ app }) {
     fs.writeFileSync(tokenFile, token, { mode: 0o600 });
   }
   const sitesFile = path.join(root, 'sites.json');
+  const sitesBackupDir = path.join(root, 'sites-backups');
   const readSites = () => { try { const v = JSON.parse(fs.readFileSync(sitesFile, 'utf8')); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
+  const backupSitesIfChanged = nextSites => {
+    if (!fs.existsSync(sitesFile)) return;
+    let previousText;
+    try { previousText = fs.readFileSync(sitesFile, 'utf8'); } catch (_) { return; }
+    let unchanged = false;
+    try { unchanged = JSON.stringify(JSON.parse(previousText)) === JSON.stringify(nextSites); } catch (_) {}
+    if (unchanged) return;
+    fs.mkdirSync(sitesBackupDir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    fs.writeFileSync(path.join(sitesBackupDir, 'sites-' + stamp + '.json'), previousText);
+    const backups = fs.readdirSync(sitesBackupDir).filter(name => /^sites-.*\\.json$/.test(name)).sort();
+    while (backups.length > 30) fs.unlinkSync(path.join(sitesBackupDir, backups.shift()));
+  };
   const writeJson = (file, value) => {
     const tmp = file + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
@@ -43,6 +57,7 @@ function createPrivateServer({ app }) {
       if (url.pathname === '/api/sites' && req.method === 'PUT') {
         const body = JSON.parse((await readBody(req)).toString('utf8'));
         if (!Array.isArray(body.sites) || body.sites.length > 5000) return send(400, { error: '网站数据格式不正确' });
+        backupSitesIfChanged(body.sites);
         writeJson(sitesFile, body.sites);
         return send(200, { ok: true, count: body.sites.length });
       }
