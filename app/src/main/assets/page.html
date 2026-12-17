@@ -422,9 +422,13 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   if(url===lastImage&&queue.length){tryNext();return;}
   busy=true;
   const img=new Image();img.referrerPolicy='no-referrer-when-downgrade';
-  img.onload=()=>{if(img.naturalWidth<180||img.naturalHeight<240||img.naturalWidth/img.naturalHeight>=0.88){tryNext();return;}layer.style.backgroundImage='url("'+url.replace(/["\\]/g,'\\layer.style.backgroundImage='url("'+url.replace(/["\\]/g,'\\$&')+'")';lastImage=url;busy=false;')+'")';lastImage=url;
+  img.onload=()=>{
+   if(img.naturalWidth<180||img.naturalHeight<240||img.naturalWidth/img.naturalHeight>=0.88){tryNext();return;}
+   layer.style.backgroundImage='url("'+url.replace(/["\\]/g,'\\$&')+'")';
+   lastImage=url;
    if(cacheSettingEnabled()&&window.AndroidBridge&&AndroidBridge.cacheBackgroundImage)AndroidBridge.cacheBackgroundImage(url,lastSite);
-   busy=false;};
+   busy=false;
+  };
   img.onerror=()=>tryNext();
   img.src=url;
  }
