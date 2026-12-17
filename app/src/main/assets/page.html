@@ -49,11 +49,14 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
 @media(min-width:600px){main{padding:20px 22px 44px}form{grid-template-columns:1fr 1fr auto;align-items:end}form label:nth-child(3){display:none}tbody{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding-left:max(22px,calc((100vw - 860px)/2));padding-right:max(22px,calc((100vw - 860px)/2))}}
 
 #dynamicBackground{position:fixed;inset:0;z-index:0;background:#090f1d center center/cover no-repeat;pointer-events:none;transition:background-image .5s ease}
-#dynamicBackground:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,20,.78),rgba(5,10,20,.64) 48%,rgba(5,10,20,.84))}
+#dynamicBackground:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,20,.12),rgba(5,10,20,.04) 48%,rgba(5,10,20,.18))}
 body{position:relative;isolation:isolate;background:transparent!important}
 header,nav,main{position:relative;z-index:1}
-@media(max-width:700px){#dynamicBackground{background-position:center center;background-size:cover}#dynamicBackground:after{background:linear-gradient(180deg,rgba(5,10,20,.8),rgba(5,10,20,.68) 50%,rgba(5,10,20,.86))}}
-@media(min-width:701px){#dynamicBackground{background-position:center center;background-size:cover}#dynamicBackground:after{background:linear-gradient(90deg,rgba(5,10,20,.76),rgba(5,10,20,.58) 50%,rgba(5,10,20,.76))}}
+@media(max-width:700px){#dynamicBackground{background-position:center center;background-size:cover}#dynamicBackground:after{background:linear-gradient(180deg,rgba(5,10,20,.10),rgba(5,10,20,.03) 50%,rgba(5,10,20,.14))}}
+@media(min-width:701px){#dynamicBackground{background-position:center center;background-size:cover}#dynamicBackground:after{background:rgba(5,10,20,.06)}}
+.card{background:rgba(15,26,44,.62)!important;backdrop-filter:blur(3px)}
+tbody tr{background:rgba(20,34,57,.62)!important}
+.auto-preview{background:rgba(11,21,37,.55)!important}
 
 </style>
 </head>
@@ -359,7 +362,7 @@ document.getElementById('searchInput').addEventListener('input',renderCurrent);
 document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
 document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
 
-/* COS写真背景：仅从18+分类公开页面提取图片，20秒轮换 */
+/* COS写真背景：仅从18+分类公开页面筛选竖版人物写真，20秒轮换 */
 (()=>{
  const layer=document.getElementById('dynamicBackground');
  if(!layer)return;
@@ -378,7 +381,7 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   if(url===lastImage&&queue.length){tryNext();return;}
   busy=true;
   const img=new Image();img.referrerPolicy='no-referrer-when-downgrade';
-  img.onload=()=>{if(img.naturalWidth<80||img.naturalHeight<80){tryNext();return;}layer.style.backgroundImage='url("'+url.replace(/["\\]/g,'\\$&')+'")';lastImage=url;busy=false;};
+  img.onload=()=>{if(img.naturalWidth<180||img.naturalHeight<240||img.naturalWidth/img.naturalHeight>=0.88){tryNext();return;}layer.style.backgroundImage='url("'+url.replace(/["\\]/g,'\\$&')+'")';lastImage=url;busy=false;};
   img.onerror=()=>tryNext();
   img.src=url;
  }
