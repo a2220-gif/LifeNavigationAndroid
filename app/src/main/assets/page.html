@@ -4,136 +4,37 @@
 <meta charset="utf-8">
 <title>生活导航</title>
 <style>
-/* ===================== 主题变量 ===================== */
-:root{
-  --gap:1.2rem;--radius:.5rem;--transition:.2s ease;
-  --accent:#3B7DF8;--accent-light:#a7c8ff;
-  --bg-light:#f7f8fa;--bg-dark:#1e2127;
-  --fg-light:#222;--fg-dark:#ddd;
-  --border:#e1e4e8;--card-bg:#fff;--card-bg-dark:#25292e;
-  --badge-adult:#d33;--badge-normal:#999;
-}
-/* 切换主题 */
-[data-theme="dark"]{
-  --bg:var(--bg-dark);--fg:var(--fg-dark);
-  --card-bg:var(--card-bg-dark);
-  --border:rgba(255,255,255,.08);
-  --accent:var(--accent-light);
-}
-/* 复位 & 全局 */
-*,*::before,*::after{box-sizing:border-box}
-html{font-family:"Noto Sans","Helvetica Neue",Arial,Helvetica,sans-serif}
-body{margin:0;background:var(--bg);color:var(--fg);
-  display:flex;flex-direction:column;min-height:100vh}
-a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
-button{cursor:pointer;background:none;border:none;padding:0;font:inherit}
-/* 头部 */
-header{
-  background:linear-gradient(135deg,#3b8ef6,#3b7df6);
-  color:#fff;padding:var(--gap);
-  display:flex;align-items:center;justify-content:space-between
-}
-header h1{font-size:1.6rem;margin:0}
-header button{
-  background:rgba(255,255,255,.2);border-radius:50%;
-  width:2.4rem;height:2.4rem;font-size:1.2rem;color:#fff
-}
-header button:hover{background:rgba(255,255,255,.35)}
-/* 导航 */
-nav{display:flex;gap:.8rem;margin-top:.5rem}
-nav button{
-  background:var(--accent);color:#fff;border-radius:var(--radius);
-  padding:.5rem 1rem;font-weight:600
-}
-nav button.active{background:#222}
-/* 主体 */
-main{
-  flex:1;max-width:1240px;margin:auto;padding:var(--gap);
-  width:calc(100% - 2*var(--gap))
-}
-.card{
-  background:var(--card-bg);
-  border-radius:var(--radius);
-  box-shadow:0 1px 3px rgba(0,0,0,.05);
-  padding:var(--gap);margin-bottom:var(--gap)
-}
-/* 表单 */
-form{display:flex;gap:var(--gap)}
-form label{
-  flex:1 1 30%;display:flex;flex-direction:column;
-  font-size:.9rem;gap:.4rem
-}
-form input{
-  padding:.6rem .8rem;border:1px solid var(--border);
-  border-radius:var(--radius);font-size:1rem;background:transparent
-}
-form button{
-  background:var(--accent);color:#fff;border-radius:var(--radius);
-  padding:.6rem 1.2rem;font-weight:600
-}
-/* 导出按钮 */
-#exportBtn{
-  background:#555;color:#fff;border-radius:var(--radius);
-  padding:.6rem 1.2rem;font-weight:600
-}
-#exportBtn:hover{background:#444}
-/* 过滤按钮（成人/正常） */
-.filterBtn{
-  background:var(--accent);color:#fff;border-radius:var(--radius);
-  padding:.5rem 1rem;font-weight:600;margin-right:.4rem
-}
-.filterBtn.active{background:#222}
-/* 表格 */
-table{width:100%;border-collapse:collapse;table-layout:fixed}
-th{background:rgba(255,255,255,.05);font-weight:600;padding:.8rem .6rem}
-tbody tr{transition:transform .2s}
-tbody tr:hover{transform:scale(1.01)}
-td{padding:.8rem .6rem;border-bottom:1px solid var(--border);
-   vertical-align:top;overflow:hidden}
-td a{color:var(--accent)}td a:hover{color:var(--accent)}
-.badge{
-  display:inline-block;background:var(--badge-normal);
-  color:#fff;font-size:.7rem;padding:.25rem .6rem;
-  border-radius:.3rem;margin-left:.4rem
-}
-.badge.adult{background:var(--badge-adult)}
-.preview-frame{
-  width:100%;height:500px;border:1px solid var(--border);
-  border-radius:.4rem;overflow:hidden;transform-origin:center;
-  transition:transform .2s
-}
-.delBtn{background:#d33;color:#fff;border:none;border-radius:.3rem;padding:.2rem .5rem;font-size:.8rem;margin-left:.4rem;cursor:pointer}
-.zoom-controls{
-  display:flex;gap:.3rem;justify-content:center;margin-top:.5rem}
-.zoom-controls button{
-  background:rgba(0,0,0,.1);font-size:.9rem;color:#fff;
-  padding:.3rem .6rem;border-radius:.3rem}
-.zoom-controls button:hover{background:rgba(0,0,0,.3)}
-/* 响应式 */
-@media (max-width:800px){
-  form{flex-direction:column}
-  td{font-size:.9rem}
-}
-/* 深色主题隐藏 */
-@media (prefers-color-scheme:dark){[data-theme="light"]{display:none}}
-@media (prefers-color-scheme:light){[data-theme="dark"]{display:none}}
-/* ==== Global Preview Container ==== */
-#globalPreview{
-  position:fixed;top:0;left:0;
-  width:100%;height:250px;
-  background:#fff;border-bottom:1px solid var(--border);
-  display:none;
-  flex-direction:column;
-  padding:10px;
-  box-shadow:0 2px 4px rgba(0,0,0,.1);
-  z-index:999;
-}
-#globalPreview .closeBtn{cursor:pointer;font-size:1.2rem;margin-left:auto;}
-#globalPreview .url{font-weight:bold;font-size:1.1rem;margin-bottom:5px;}
-#globalPreview .previewFrame{flex:1;border:none;}
+:root{color-scheme:dark;--bg:#090f1d;--panel:#111c30;--text:#e8eefc;--muted:#9aabc7;--line:#263653;--blue:#4f8cff;--gold:#f4c66a;--radius:18px}
+*{box-sizing:border-box}html{font-family:system-ui,-apple-system,"Noto Sans",Arial,sans-serif;background:var(--bg);color:var(--text)}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#1b3765 0,transparent 48%),var(--bg);color:var(--text)}
+button,input{font:inherit}button{cursor:pointer}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:16px 18px;background:rgba(9,15,29,.94);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+header h1{font-size:1.25rem;letter-spacing:.04em;margin:0;font-weight:750}header h1:before{content:"✦";color:#76a8ff;margin-right:9px}
+header button{width:42px;height:42px;border:1px solid #3b5278;border-radius:14px;background:#172945;color:#dce9ff;font-size:1.1rem}
+nav{display:flex;gap:10px;padding:14px 16px 4px;max-width:900px;margin:auto}
+nav button,.filterBtn{border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--muted);padding:11px 16px;font-weight:650}
+nav button.active,.filterBtn.active{background:linear-gradient(135deg,#3979ee,#5b9bff);border-color:transparent;color:white;box-shadow:0 7px 18px #2867d744}
+main{width:100%;max-width:900px;margin:0 auto;padding:14px 14px 36px}
+.card{background:linear-gradient(160deg,rgba(22,36,59,.98),rgba(15,26,44,.98));border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:12px 0;box-shadow:0 12px 30px #0003}
+form{display:grid;grid-template-columns:1fr;gap:12px}form label{display:flex;flex-direction:column;gap:7px;color:var(--muted);font-size:.88rem;font-weight:600}
+form input,#searchInput{width:100%;padding:13px 14px;border:1px solid #344968;border-radius:13px;background:#0c1729;color:var(--text);outline:none}
+form input:focus,#searchInput:focus{border-color:var(--blue);box-shadow:0 0 0 3px #4f8cff22}
+form button,#exportBtn{border:0;border-radius:13px;padding:13px 16px;background:linear-gradient(135deg,#3979ee,#5b9bff);color:white;font-weight:700}
+#filterContainer{display:flex;gap:10px;margin-top:14px!important;flex-wrap:wrap}#exportBtn{background:#243a5b}#searchInput{margin:0 0 14px}
+#tableAll,#tableAdult,#tableNormal{width:100%;border:0;border-collapse:separate;border-spacing:0 9px;table-layout:auto}thead{display:none}
+tbody{display:grid;grid-template-columns:1fr;gap:10px}tbody tr{display:block;min-width:0;background:linear-gradient(145deg,#1a2b46,#142239);border:1px solid #2b4162;border-radius:15px;padding:13px;transition:border-color .18s,transform .18s}
+tbody tr:hover{border-color:#5b8fe5;transform:translateY(-1px)}td{display:block;padding:0;border:0;overflow-wrap:anywhere}
+.site-title{display:block;color:#edf4ff!important;font-weight:700;font-size:1rem;margin-bottom:5px}.site-url{display:block;color:#91a8cc!important;font-size:.78rem;overflow-wrap:anywhere;margin-bottom:10px}
+.site-actions{display:flex;gap:8px;flex-wrap:wrap}.site-actions button,.site-actions a{display:inline-flex;align-items:center;justify-content:center;border:1px solid #3b5275;border-radius:10px;padding:8px 11px;background:#203553;color:#dce9ff;text-decoration:none;font-size:.82rem;font-weight:650}
+.site-actions .favorite{color:var(--gold)}.site-actions .delBtn{background:#402332;border-color:#744050;color:#ffb5c0}
+.badge{display:inline-block;background:#354968;color:#c6d8f6;font-size:.7rem;padding:3px 8px;border-radius:20px;margin-left:7px}.badge.adult{background:#542b42;color:#ffb9d2}
+#photosSection>div:first-child{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap}
+#globalPreview{position:fixed;inset:0 0 auto;height:55vh;background:#101a2b;border-bottom:1px solid var(--line);display:none;flex-direction:column;padding:10px;z-index:99}
+#globalPreview .closeBtn{font-size:1.5rem;text-align:right;color:white}.previewFrame{flex:1;border:0}
+@media(min-width:600px){main{padding:20px 22px 44px}form{grid-template-columns:1fr 1fr auto;align-items:end}form label:nth-child(3){display:none}tbody{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding-left:max(22px,calc((100vw - 860px)/2));padding-right:max(22px,calc((100vw - 860px)/2))}}
 </style>
 </head>
-<body data-theme="light">
+<body data-theme="dark">
 <header>
   <h1>生活导航</h1>
   <button id="themeToggle">🌙</button>
@@ -166,6 +67,7 @@ td a{color:var(--accent)}td a:hover{color:var(--accent)}
   </div>
   <!-- 列表卡片 -->
   <div id="listBox" class="card">
+    <input id="searchInput" type="search" placeholder="搜索网站名称或网址…">
     <!-- 综合导航 -->
     <table id="tableAll" style="display:block;">
       <thead><tr><th>网站名称</th></tr></thead>
@@ -251,43 +153,25 @@ function loadData(){
 function saveData(){localStorage.setItem('siteData',JSON.stringify(sites));}
 
 /* ===================== 渲染 ===================== */
-function renderAll(){
-  const tbody=document.getElementById('tbodyAll');
-  tbody.innerHTML='';
-  sites.sort((a,b)=>a[0].localeCompare(b[0]));
-  sites.forEach(([name,url,type])=>{
-    const tr=document.createElement('tr');
-    tr.innerHTML=`<td><a href="${url}" target="_blank" style="color:var(--accent);">${name}</a> <button type="button" class="delBtn" onclick="deleteRow('${name}')">删除</button></td>`;
-    tbody.appendChild(tr);
-  });
+let favorites=JSON.parse(localStorage.getItem('siteFavorites')||'[]');
+function matchesSearch(row){const q=(document.getElementById('searchInput')?.value||'').trim().toLowerCase();return !q||row[0].toLowerCase().includes(q)||row[1].toLowerCase().includes(q);}
+function siteCard([name,url,type]){
+ const tr=document.createElement('tr'),td=document.createElement('td');
+ const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
+ const badge=document.createElement('span');badge.className='badge'+(type==='adult'?' adult':'');badge.textContent=type==='adult'?'COS写真 18+':'COS写真';title.appendChild(badge);
+ const link=document.createElement('a');link.className='site-url';link.href=url;link.target='_blank';link.rel='noopener';link.textContent=url;
+ const actions=document.createElement('div');actions.className='site-actions';
+ const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='打开网站';
+ const fav=document.createElement('button');fav.className='favorite';fav.type='button';fav.textContent=favorites.includes(url)?'★ 已收藏':'☆ 收藏';
+ fav.addEventListener('click',()=>{favorites=favorites.includes(url)?favorites.filter(x=>x!==url):[...favorites,url];localStorage.setItem('siteFavorites',JSON.stringify(favorites));renderCurrent();});
+ const del=document.createElement('button');del.className='delBtn';del.type='button';del.textContent='删除';del.addEventListener('click',()=>deleteRow(name));
+ actions.append(open,fav,del);td.append(title,link,actions);tr.appendChild(td);return tr;
 }
-function renderAdult(){
-  const tbody=document.getElementById('tbodyAdult');
-  tbody.innerHTML='';
-  sites.filter(r=>r[2]==='adult')
-       .sort((a,b)=>a[0].localeCompare(b[0]))
-       .forEach(([name,url,type])=>{
-    const tr=document.createElement('tr');
-    tr.innerHTML=`<td style="width:100%;"><a href="${url}" target="_blank" style="color:var(--accent);">${url}</a>
-  <button type="button" class="delBtn" onclick="deleteRow('${name}')">删除</button>
-  <br><iframe src="${url}" class="preview-frame"></iframe></td>`;
-    tbody.appendChild(tr);
-  });
-}
-function renderNormal(){
-  const tbody=document.getElementById('tbodyNormal');
-  tbody.innerHTML='';
-  sites.filter(r=>r[2]==='normal')
-       .sort((a,b)=>a[0].localeCompare(b[0]))
-       .forEach(([name,url,type])=>{
-    const tr=document.createElement('tr');
-    tr.innerHTML=`<td style="width:100%;"><a href="${url}" target="_blank" style="color:var(--accent);">${url}</a>
-  <button type="button" class="delBtn" onclick="deleteRow('${name}')">删除</button>
-  <br><iframe src="${url}" class="preview-frame"></iframe></td>`;
-    tbody.appendChild(tr);
-  });
-}
-
+function fillTable(id,rows){const tbody=document.getElementById(id);tbody.innerHTML='';rows.filter(matchesSearch).sort((a,b)=>a[0].localeCompare(b[0])).forEach(r=>tbody.appendChild(siteCard(r)));}
+function renderAll(){fillTable('tbodyAll',sites);}
+function renderAdult(){fillTable('tbodyAdult',sites.filter(r=>r[2]==='adult'));}
+function renderNormal(){fillTable('tbodyNormal',sites.filter(r=>r[2]==='normal'));}
+function renderCurrent(){if(currentTab==='photos'){renderAdult();renderNormal();}else renderAll();}
 /* ===================== 新增行 ===================== */
 function addRow(){
   const name=document.getElementById('addName').value.trim();
@@ -314,7 +198,7 @@ function toggleTheme(){
   document.getElementById('themeToggle').textContent=next==='light'?'🌙':'☀️';
 }
 document.addEventListener('DOMContentLoaded',()=>{
-  const th=localStorage.getItem('theme')||'light';
+  const th=localStorage.getItem('theme')||'dark';
   document.body.setAttribute('data-theme',th);
   document.getElementById('themeToggle').textContent=th==='light'?'🌙':'☀️';
 });
@@ -394,6 +278,7 @@ function downloadCurrent(){
 }
 
 /* ===================== 给过滤按钮绑定点击事件 ===================== */
+document.getElementById('searchInput').addEventListener('input',renderCurrent);
 document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
 document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
 </script>
