@@ -6,6 +6,7 @@ The crawler does not log in, bypass access controls, or scrape adult-site galler
 """
 from __future__ import annotations
 import hashlib, json, mimetypes, os, re, shutil, time
+from urllib.error import HTTPError
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -14,18 +15,26 @@ ROOT = Path(__file__).resolve().parents[1]
 ANDROID_DIR = ROOT / "app" / "src" / "main" / "assets" / "backgrounds"
 DESKTOP_DIR = ROOT / "desktop" / "backgrounds"
 API = "https://commons.wikimedia.org/w/api.php"
-USER_AGENT = "LifeNavigationBackgroundCrawler/1.0 (open-license background fetcher)"
+USER_AGENT = "LifeNavigationBackgroundCrawler/1.0 (https://github.com/a2220-gif/LifeNavigationAndroid; open-license background fetcher)"
 MAX_IMAGES = 10
-MAX_BYTES = 700 * 1024
+MAX_BYTES = 1200 * 1024
 MIN_WIDTH, MIN_HEIGHT = 700, 420
 BLOCKED = re.compile(r"\b(nude|nudity|porn|pornographic|erotic|sexually explicit|sexual content|xxx)\b", re.I)
 SEARCH_TERMS = ["cosplay", "cosplay costume", "costume photography"]
 
 def request(url: str, accept: str = "*/*") -> tuple[bytes, str]:
-    req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
-    with urlopen(req, timeout=25) as response:
-        data = response.read(6 * 1024 * 1024 + 1)
-        return data, response.headers.get("Content-Type", "").split(";")[0].lower()
+    for attempt in range(4):
+        req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
+        try:
+            with urlopen(req, timeout=25) as response:
+                data = response.read(6 * 1024 * 1024 + 1)
+                return data, response.headers.get("Content-Type", "").split(";")[0].lower()
+        except HTTPError as exc:
+            if exc.code not in (429, 500, 502, 503, 504) or attempt == 3:
+                raise
+            delay = int(exc.headers.get("Retry-After", 0) or (2 ** (attempt + 1)))
+            print("Rate limited; retrying in", delay, "seconds")
+            time.sleep(min(delay, 20))
 
 def plain(meta: dict, key: str) -> str:
     return re.sub(r"<[^>]+>", "", str(meta.get(key, {}).get("value", ""))).strip()
@@ -87,8 +96,11 @@ def main() -> None:
             url = info.get("thumburl") or info.get("url")
             if not url or not url.startswith("https://upload.wikimedia.org/"): continue
             try:
+                time.sleep(1.2)
                 data, mime = request(url, "image/avif,image/webp,image/jpeg,image/png")
-                if len(data) < 12000 or len(data) > MAX_BYTES: continue
+                if len(data) < 12000 or len(data) > MAX_BYTES:
+                    print("Image size outside limit:", title, len(data))
+                    continue
                 ext = mimetypes.guess_extension(mime) or Path(url.split("?")[0]).suffix.lower()
                 if ext not in (".jpg", ".jpeg", ".png", ".webp"): continue
                 digest = hashlib.sha256(data).hexdigest()
