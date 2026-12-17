@@ -186,7 +186,7 @@ window.__bgCandidates=function(id,json){
   let candidates=[];try{candidates=JSON.parse(json)||[];}catch(_){}
   const img=siteThumbPending.get(id);if(!img)return;
   const pageUrl=img.dataset.pageUrl;
-  const candidate=candidates.find(v=>/^https?:\\/\\//i.test(v));
+  const candidate=candidates.find(v=>String(v).startsWith('https://')||String(v).startsWith('http://'));
   if(!candidate){img.alt='暂时无法获取网页缩略图';img.classList.add('site-thumb-placeholder');siteThumbPending.delete(id);return;}
   showSiteThumb(id,candidate);
   if(window.AndroidBridge&&AndroidBridge.cacheBackgroundImage)AndroidBridge.cacheBackgroundImage(candidate,pageUrl);
