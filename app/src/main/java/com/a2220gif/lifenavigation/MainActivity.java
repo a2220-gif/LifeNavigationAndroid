@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
  private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
  private byte[] pendingDownloadBytes;
  private String pendingDownloadName,pendingDownloadMime;
- private final ExecutorService backgroundExecutor=Executors.newSingleThreadExecutor();
+ private final ExecutorService backgroundExecutor=Executors.newFixedThreadPool(4);
 
  private JSONArray extractImages(String html,String pageUrl){
   Set<String> found=new LinkedHashSet<>();
