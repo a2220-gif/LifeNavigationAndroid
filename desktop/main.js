@@ -20,6 +20,27 @@ ipcMain.handle('background:save-image', async (_event, dataUrl, siteUrl) => {
   const indexPath=path.join(dir,'cache-index.json');let index={};try{index=JSON.parse(fs.readFileSync(indexPath,'utf8'));}catch(_){}index[hash]=String(siteUrl||'asian-photo-cache');fs.writeFileSync(indexPath,JSON.stringify(index));return true;
  }catch(_){return false;}
 });
+ipcMain.handle('site-thumbnail:get', async (_event, pageUrl) => {
+ try {
+  const dir=imageCacheDir();const indexPath=path.join(dir,'cache-index.json');let index={};try{index=JSON.parse(fs.readFileSync(indexPath,'utf8'));}catch(_){}
+  const hash=Object.keys(index).find(key=>index[key]===String(pageUrl||''));if(!hash)return null;
+  const file=fs.readdirSync(dir).find(name=>name.startsWith(hash+'.'));if(!file)return null;
+  const ext=path.extname(file).toLowerCase();const mime=({'.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.gif':'image/gif','.avif':'image/avif','.bmp':'image/bmp'})[ext]||'image/jpeg';
+  return 'data:'+mime+';base64,'+fs.readFileSync(path.join(dir,file)).toString('base64');
+ }catch(_){return null;}
+});
+ipcMain.handle('site-thumbnail:fetch', async (_event, pageUrl) => {
+ try {
+  const dataUrl=await fetchBackgroundImage(String(pageUrl||''));if(!dataUrl)return null;
+  const match=/^data:(image\\/(?:jpeg|png|webp|gif|avif|bmp));base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);if(!match)return null;
+  const bytes=Buffer.from(match[2],'base64');if(!bytes.length||bytes.length>5*1024*1024)return null;
+  const dir=imageCacheDir();fs.mkdirSync(dir,{recursive:true});const hash=crypto.createHash('sha256').update(bytes).digest('hex');
+  const ext=({'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','image/gif':'.gif','image/avif':'.avif','image/bmp':'.bmp'})[match[1].toLowerCase()]||'.img';
+  const target=path.join(dir,hash+ext);if(!fs.existsSync(target))fs.writeFileSync(target,bytes,{flag:'wx'});
+  const indexPath=path.join(dir,'cache-index.json');let index={};try{index=JSON.parse(fs.readFileSync(indexPath,'utf8'));}catch(_){}index[hash]=String(pageUrl||'');fs.writeFileSync(indexPath,JSON.stringify(index));
+  return dataUrl;
+ }catch(_){return null;}
+});
 ipcMain.handle('background:get-cached-images', async () => {
  try {
   const dir=imageCacheDir();if(!fs.existsSync(dir))return [];
