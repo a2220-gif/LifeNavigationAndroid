@@ -4,6 +4,11 @@ import android.app.Activity;
 import android.webkit.JavascriptInterface;
 import android.util.Base64;
 import java.io.OutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.security.MessageDigest;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import android.os.Bundle;
 import android.content.Intent;
 import android.net.Uri;
@@ -81,6 +86,31 @@ public class MainActivity extends Activity {
   webView.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();String scheme=u.getScheme();if("http".equals(scheme)||"https".equals(scheme)){v.loadUrl(u.toString());return true;}return false;}});
   webView.addJavascriptInterface(new Object(){
    @JavascriptInterface public void saveFile(String name,String mime,String base64){try{pendingDownloadName=name;pendingDownloadMime=mime;pendingDownloadBytes=Base64.decode(base64,Base64.DEFAULT);runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(pendingDownloadMime==null||pendingDownloadMime.isEmpty()?"application/octet-stream":pendingDownloadMime);i.putExtra(Intent.EXTRA_TITLE,pendingDownloadName);startActivityForResult(i,2026);});}catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(MainActivity.this,"准备下载失败",android.widget.Toast.LENGTH_SHORT).show());}}
+   @JavascriptInterface public void cacheBackgroundImage(String imageUrl){
+    backgroundExecutor.execute(()->{HttpURLConnection c=null;try{
+     URL u=new URL(imageUrl);if(!"https".equalsIgnoreCase(u.getProtocol())&&!"http".equalsIgnoreCase(u.getProtocol()))return;
+     c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(9000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(true);
+     c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");c.setRequestProperty("Accept","image/*");
+     int status=c.getResponseCode();String type=(c.getContentType()==null?"":c.getContentType().split(";")[0]).toLowerCase();
+     if(status<200||status>=300||!type.startsWith("image/"))return;
+     InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
+     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length<16)return;
+     String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
+     byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
+     File dir=new File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES),"图片缓存");if(!dir.exists()&&!dir.mkdirs())return;
+     File out=new File(dir,hash.toString()+ext);if(out.exists())return;try(FileOutputStream stream=new FileOutputStream(out)){stream.write(data);}
+    }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}});
+   }
+   @JavascriptInterface public void exportImageCache(){
+    backgroundExecutor.execute(()->{try{
+     File dir=new File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES),"图片缓存");File[] files=dir.listFiles();
+     if(files==null||files.length==0){runOnUiThread(()->android.widget.Toast.makeText(MainActivity.this,"图片缓存为空",android.widget.Toast.LENGTH_SHORT).show());return;}
+     java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+     try(ZipOutputStream zip=new ZipOutputStream(bytes)){for(File file:files){if(!file.isFile())continue;zip.putNextEntry(new ZipEntry(file.getName()));try(InputStream in=new java.io.FileInputStream(file)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)zip.write(b,0,n);}zip.closeEntry();}}
+     pendingDownloadName="生活导航-图片缓存.zip";pendingDownloadMime="application/zip";pendingDownloadBytes=bytes.toByteArray();
+     runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/zip");i.putExtra(Intent.EXTRA_TITLE,pendingDownloadName);startActivityForResult(i,2026);});
+    }catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(MainActivity.this,"导出失败",android.widget.Toast.LENGTH_SHORT).show());}});
+   }
    @JavascriptInterface public void requestImageCandidates(String url,String id){fetchImages(url,id);}
   },"AndroidBridge");
   webView.setWebChromeClient(new WebChromeClient(){
