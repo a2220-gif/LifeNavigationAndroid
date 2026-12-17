@@ -29,6 +29,9 @@ tbody tr:hover{border-color:#5b8fe5;transform:translateY(-1px)}td{display:block;
 .site-actions .favorite{color:var(--gold)}.site-actions .delBtn{background:#402332;border-color:#744050;color:#ffb5c0}
 .badge{display:inline-block;background:#354968;color:#c6d8f6;font-size:.7rem;padding:3px 8px;border-radius:20px;margin-left:7px}.badge.adult{background:#542b42;color:#ffb9d2}
 #photosSection>div:first-child{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap}
+.auto-preview{margin-top:12px;border:1px solid #314866;border-radius:12px;overflow:hidden;background:#0b1525}
+.preview-note{padding:8px 10px;color:var(--muted);font-size:.78rem}
+.auto-preview .previewFrame{display:block;width:100%;height:320px;border:0;background:#fff}
 #globalPreview{position:fixed;inset:0 0 auto;height:55vh;background:#101a2b;border-bottom:1px solid var(--line);display:none;flex-direction:column;padding:10px;z-index:99}
 #globalPreview .closeBtn{font-size:1.5rem;text-align:right;color:white}.previewFrame{flex:1;border:0}
 [data-theme="light"]{color-scheme:light;--bg:#f2f5fb;--panel:#fff;--text:#1c2940;--muted:#64748b;--line:#d8e0ee}
@@ -167,6 +170,41 @@ function saveData(){localStorage.setItem('siteData',JSON.stringify(sites));}
 /* ===================== 渲染 ===================== */
 let favorites=JSON.parse(localStorage.getItem('siteFavorites')||'[]');
 function matchesSearch(row){const q=(document.getElementById('searchInput')?.value||'').trim().toLowerCase();return !q||row[0].toLowerCase().includes(q)||row[1].toLowerCase().includes(q);}
+const previewStatus=new Map();
+function reorderPreviewRows(tbody){
+ [...tbody.children].sort((a,b)=>{
+  const rank={ok:0,pending:1,blocked:2};
+  return (rank[a.dataset.previewStatus]??1)-(rank[b.dataset.previewStatus]??1);
+ }).forEach(row=>tbody.appendChild(row));
+}
+function watchPreview(frame,row,url){
+ let timer=null,started=false,finished=false;
+ const start=()=>{
+  if(started)return;started=true;
+  timer=setTimeout(()=>{
+   if(finished)return;
+   finished=true;previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
+   const note=row.querySelector('.preview-note');if(note)note.textContent='可能无法嵌入，已自动排到后面';
+   reorderPreviewRows(row.parentElement);
+  },15000);
+ };
+ const observer=new IntersectionObserver(entries=>{
+  if(entries.some(e=>e.isIntersecting)){start();observer.disconnect();}
+ });
+ observer.observe(frame);
+ frame.addEventListener('load',()=>{
+  if(finished)return;finished=true;if(timer)clearTimeout(timer);
+  previewStatus.set(url,'ok');row.dataset.previewStatus='ok';
+  const note=row.querySelector('.preview-note');if(note)note.textContent='预览已加载';
+  reorderPreviewRows(row.parentElement);
+ });
+ frame.addEventListener('error',()=>{
+  if(finished)return;finished=true;if(timer)clearTimeout(timer);
+  previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
+  const note=row.querySelector('.preview-note');if(note)note.textContent='预览加载失败，已自动排到后面';
+  reorderPreviewRows(row.parentElement);
+ });
+}
 function siteCard([name,url,type]){
  const tr=document.createElement('tr'),td=document.createElement('td');
  const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
@@ -174,13 +212,31 @@ function siteCard([name,url,type]){
  const link=document.createElement('a');link.className='site-url';link.href=url;link.target='_blank';link.rel='noopener';link.textContent=url;
  const actions=document.createElement('div');actions.className='site-actions';
  const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='打开网站';
- const preview=document.createElement('button');preview.type='button';preview.textContent='预览';preview.addEventListener('click',()=>openPreview(url));
+ if(currentTab!=='photos'){
+  const preview=document.createElement('button');preview.type='button';preview.textContent='预览';preview.addEventListener('click',()=>openPreview(url));actions.append(open,preview);
+ }else{
+  actions.append(open);
+ }
  const fav=document.createElement('button');fav.className='favorite';fav.type='button';fav.textContent=favorites.includes(url)?'★ 已收藏':'☆ 收藏';
  fav.addEventListener('click',()=>{favorites=favorites.includes(url)?favorites.filter(x=>x!==url):[...favorites,url];localStorage.setItem('siteFavorites',JSON.stringify(favorites));renderCurrent();});
  const del=document.createElement('button');del.className='delBtn';del.type='button';del.textContent='删除';del.addEventListener('click',()=>deleteRow(name));
- actions.append(open,preview,fav,del);td.append(title,link,actions);tr.appendChild(td);return tr;
+ actions.append(fav,del);td.append(title,link,actions);
+ if(currentTab==='photos'){
+  const wrap=document.createElement('div');wrap.className='auto-preview';
+  const note=document.createElement('div');note.className='preview-note';note.textContent='正在自动加载预览…';
+  const frame=document.createElement('iframe');frame.className='previewFrame';frame.loading='lazy';frame.src=url;frame.title=name+' 自动预览';frame.referrerPolicy='no-referrer';
+  wrap.append(note,frame);td.append(wrap);tr.dataset.previewStatus=previewStatus.get(url)||'pending';watchPreview(frame,tr,url);
+ }else{tr.dataset.previewStatus='pending';}
+ tr.appendChild(td);return tr;
 }
-function fillTable(id,rows){const tbody=document.getElementById(id);tbody.innerHTML='';rows.filter(matchesSearch).sort((a,b)=>a[0].localeCompare(b[0])).forEach(r=>tbody.appendChild(siteCard(r)));}
+function fillTable(id,rows){
+ const tbody=document.getElementById(id);tbody.innerHTML='';
+ rows.filter(matchesSearch).sort((a,b)=>{
+  const rank={ok:0,pending:1,blocked:2};
+  const diff=(rank[previewStatus.get(a[1])]??1)-(rank[previewStatus.get(b[1])]??1);
+  return diff||a[0].localeCompare(b[0]);
+ }).forEach(r=>tbody.appendChild(siteCard(r)));
+}
 function renderAll(){fillTable('tbodyAll',sites);}
 function renderAdult(){fillTable('tbodyAdult',sites.filter(r=>r[2]==='adult'));}
 function renderNormal(){fillTable('tbodyNormal',sites.filter(r=>r[2]==='normal'));}
