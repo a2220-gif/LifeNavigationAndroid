@@ -295,7 +295,7 @@ function addRow(){
   const name=document.getElementById('addName').value.trim();
   let url=document.getElementById('addURL').value.trim();
   if(!name||!url){alert('请完整填写名称与链接');return;}
-  if(!/^https?:\\/\\//i.test(url))url='https://'+url;
+  if(!url.toLowerCase().startsWith('http://')&&!url.toLowerCase().startsWith('https://'))url='https://'+url;
   try{url=new URL(url).toString();}catch(e){alert('网址格式不正确，请检查后再添加');return;}
   const urlKey=normalizeSiteUrl(url);
   if(sites.some(r=>normalizeSiteUrl(String(r[1]||''))===urlKey)){alert('这个网址已经添加过了，不会重复保存。');return;}
