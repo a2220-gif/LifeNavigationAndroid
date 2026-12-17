@@ -29,7 +29,7 @@ tbody{display:grid;grid-template-columns:1fr;gap:10px}tbody tr{display:block;min
 tbody tr:hover{border-color:#5b8fe5;transform:translateY(-1px)}td{display:block;padding:0;border:0;overflow-wrap:anywhere}
 .site-title{display:block;color:#edf4ff!important;font-weight:700;font-size:1rem;margin-bottom:5px}.site-url{display:block;color:#91a8cc!important;font-size:.78rem;overflow-wrap:anywhere;margin-bottom:10px}
 .site-actions{display:flex;gap:8px;flex-wrap:wrap}.site-actions button,.site-actions a{display:inline-flex;align-items:center;justify-content:center;border:1px solid #3b5275;border-radius:10px;padding:8px 11px;background:#203553;color:#dce9ff;text-decoration:none;font-size:.82rem;font-weight:650}
-.site-actions .favorite{color:var(--gold)}.site-actions .delBtn{background:#402332;border-color:#744050;color:#ffb5c0}
+.site-actions .delBtn{background:#402332;border-color:#744050;color:#ffb5c0}
 .badge{display:inline-block;background:#354968;color:#c6d8f6;font-size:.7rem;padding:3px 8px;border-radius:20px;margin-left:7px}.badge.adult{background:#542b42;color:#ffb9d2}
 #photosSection>div:first-child{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap}
 .preview-note{padding:8px 10px;color:var(--muted);font-size:.78rem}
@@ -101,7 +101,7 @@ body[data-theme="light"]{background:linear-gradient(rgba(242,245,251,.78),rgba(2
 <div id="globalPreview" style="display:none;">
   <div class="closeBtn" onclick="closePreview()">×</div>
   <div class="url" id="previewUrl"></div>
-  <iframe class="previewFrame" id="previewFrame" src="about:blank" style="width:100%; height:200px; border:none;"></iframe>
+  <iframe class="previewFrame" id="previewFrame" loading="lazy" src="about:blank" style="width:100%; height:200px; border:none;"></iframe>
 </div>
 <nav>
   <button id="tab-photos">私房写真</button>
@@ -221,7 +221,7 @@ function loadData(){
 function saveData(){localStorage.setItem('siteData',JSON.stringify(sites));}
 
 /* ===================== 渲染 ===================== */
-let favorites=JSON.parse(localStorage.getItem('siteFavorites')||'[]');
+localStorage.removeItem('siteFavorites');
 function matchesSearch(row){return true;}
 function siteCard([name,url,type]){
   const tr=document.createElement('tr'),td=document.createElement('td');
@@ -231,10 +231,8 @@ function siteCard([name,url,type]){
   const actions=document.createElement('div');actions.className='site-actions';
   const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='打开网站';
   const preview=document.createElement('button');preview.type='button';preview.textContent='预览';preview.addEventListener('click',()=>openPreview(url));actions.append(open,preview);
-  const fav=document.createElement('button');fav.className='favorite';fav.type='button';fav.textContent=favorites.includes(url)?'★ 已收藏':'☆ 收藏';
-  fav.addEventListener('click',()=>{favorites=favorites.includes(url)?favorites.filter(x=>x!==url):[...favorites,url];localStorage.setItem('siteFavorites',JSON.stringify(favorites));renderCurrent();});
   const del=document.createElement('button');del.className='delBtn';del.type='button';del.textContent='删除';del.addEventListener('click',()=>deleteRow(name));
-  actions.append(fav,del);td.append(title,link,actions);tr.appendChild(td);return tr;
+  actions.append(del);td.append(title,link,actions);tr.appendChild(td);return tr;
 }
 function fillTable(id,rows){
   const tbody=document.getElementById(id);tbody.innerHTML='';
