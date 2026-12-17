@@ -431,32 +431,18 @@ function reorderPreviewRows(tbody){
  }).forEach(row=>tbody.appendChild(row));
 }
 function watchPreview(frame,row,url){
- let timer=null,started=false,finished=false;
- const start=()=>{
-  if(started)return;started=true;
-  timer=setTimeout(()=>{
-   if(finished)return;
-   finished=true;previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
-   const wrap=row.querySelector('.auto-preview');if(wrap)wrap.classList.add('preview-failed');frame.style.display='none';
-   const note=row.querySelector('.preview-note');if(note)note.textContent='预览暂不可用';
-   reorderPreviewRows(row.parentElement);
-  },10000);
- };
- const observer=new IntersectionObserver(entries=>{
-  if(entries.some(e=>e.isIntersecting)){start();observer.disconnect();}
- });
- observer.observe(frame);
  frame.addEventListener('load',()=>{
-  if(finished)return;finished=true;if(timer)clearTimeout(timer);
+  if(frame.dataset.started!=='1')return;
   previewStatus.set(url,'ok');row.dataset.previewStatus='ok';
   const note=row.querySelector('.preview-note');if(note)note.textContent='预览已加载';
+  const button=row.querySelector('.load-preview-btn');if(button){button.disabled=false;button.textContent='重新加载预览';}
   reorderPreviewRows(row.parentElement);
  });
  frame.addEventListener('error',()=>{
-  if(finished)return;finished=true;if(timer)clearTimeout(timer);
+  if(frame.dataset.started!=='1')return;
   previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
-  const wrap=row.querySelector('.auto-preview');if(wrap)wrap.classList.add('preview-failed');frame.style.display='none';
-  const note=row.querySelector('.preview-note');if(note)note.textContent='预览暂不可用';
+  const note=row.querySelector('.preview-note');if(note)note.textContent='预览加载失败，可重试';
+  const button=row.querySelector('.load-preview-btn');if(button){button.disabled=false;button.textContent='重新加载预览';}
   reorderPreviewRows(row.parentElement);
  });
 }
@@ -475,9 +461,15 @@ function siteCard([name,url,type]){
  tr.dataset.previewStatus='pending';
  if(currentTab==='photos'){
   const previewWrap=document.createElement('div');previewWrap.className='auto-preview';
-  const note=document.createElement('div');note.className='preview-note';note.textContent='正在加载预览…';
-  const frame=document.createElement('iframe');frame.className='previewFrame';frame.loading='lazy';frame.src=url;frame.title=name+' 预览';
-  previewWrap.append(note,frame);td.appendChild(previewWrap);watchPreview(frame,tr,url);
+  const loadButton=document.createElement('button');loadButton.type='button';loadButton.className='load-preview-btn';loadButton.textContent='加载预览';
+  const note=document.createElement('div');note.className='preview-note';note.textContent='点击“加载预览”后显示网页';
+  const frame=document.createElement('iframe');frame.className='previewFrame';frame.loading='lazy';frame.src='about:blank';frame.style.display='none';frame.title=name+' 预览';
+  watchPreview(frame,tr,url);
+  loadButton.addEventListener('click',()=>{
+   loadButton.disabled=true;loadButton.textContent='正在加载…';
+   note.textContent='正在加载预览…';frame.style.display='block';frame.dataset.started='1';frame.src=url;
+  });
+  previewWrap.append(loadButton,note,frame);td.appendChild(previewWrap);
  }
  tr.appendChild(td);return tr;
 }
@@ -560,7 +552,7 @@ const appTranslations={
  'COS写真 18+':'COS Photos 18+','COS 写真 18+':'COS Photos 18+','COS写真':'COS Photos','COS 写真':'COS Photos','网站名称：':'Website name:',
  '链接：':'URL:','新增':'Add','打开网站':'Open website','预览':'Preview',
  '★ 已收藏':'★ Saved','☆ 收藏':'☆ Save','删除':'Delete','正在自动加载预览…':'Loading preview…','刷新':'Refresh',
- '预览暂不可用':'Preview unavailable','预览已加载':'Preview loaded','数据仓库':'Data Warehouse',
+ '预览暂不可用':'Preview unavailable','预览已加载':'Preview loaded','加载预览':'Load preview','重新加载预览':'Reload preview','正在加载…':'Loading…','数据仓库':'Data Warehouse',
  '文件保存在本机应用中，离线也可查看。卸载应用前请先备份文件。':'Files are stored on this device and available offline. Back up files before uninstalling.',
  '＋ 添加文件':'＋ Add files','搜索文件名称…':'Search file names…',
  '还没有保存文件，点击“添加文件”开始。':'No files saved yet. Select “Add files” to begin.',
