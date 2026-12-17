@@ -19,6 +19,7 @@
       "buildResources": "resources"
     },
     "files": [
+      "preload.js",
       "main.js",
       "page.html",
       "README.txt"
