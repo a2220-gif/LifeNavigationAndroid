@@ -1,6 +1,6 @@
 {
   "name": "life-navigation-desktop",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "生活导航 Windows 绿色便携版",
   "main": "main.js",
   "scripts": {
@@ -23,7 +23,8 @@
       "main.js",
       "page.html",
       "README.txt",
-      "image-crawler.js"
+      "image-crawler.js",
+      "private-server.js"
     ],
     "win": {
       "target": [
