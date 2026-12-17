@@ -176,9 +176,13 @@ let sites=loadData();
 function normalizeSiteUrl(value){
  try{
   const u=new URL(value.trim());u.hostname=u.hostname.toLowerCase();u.hash='';
-  if(u.pathname.length>1)u.pathname=u.pathname.replace(/\\/+$/,'');
-  return u.toString().replace(/\\/$/,'');
- }catch(e){return value.trim().replace(/\\s+/g,'').replace(/\\/+$/,'').toLowerCase();}
+  while(u.pathname.length>1&&u.pathname.endsWith('/'))u.pathname=u.pathname.slice(0,-1);
+  let result=u.toString();if(result.endsWith('/'))result=result.slice(0,-1);return result;
+ }catch(e){
+  let result=value.trim().toLowerCase().replaceAll(' ','');
+  while(result.endsWith('/'))result=result.slice(0,-1);
+  return result;
+ }
 }
 function removeDuplicateSites(rows){
  const seen=new Set();
