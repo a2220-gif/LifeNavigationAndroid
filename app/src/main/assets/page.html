@@ -76,9 +76,7 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
       <label></label>
       <button type="submit">新增</button>
     </form>
-    <div id="filterContainer" style="display:flex;gap:1rem;margin-top:1.2rem;">
-      <button id="exportBtn" onclick="downloadCurrent()">导出为 HTML</button>
-    </div>
+
   </div>
   <!-- 列表卡片 -->
   <div id="listBox" class="card">
@@ -332,18 +330,6 @@ function deleteRow(name){
     renderAll();
   }
   saveData();
-}
-
-/* ===================== 导出 ===================== */
-function downloadCurrent(){
-  const html=`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>生活导航（导出）</title><style>body{font-family:Arial,Helvetica,sans-serif;margin:20px;background:#fff;color:#222}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:8px}th{background:#f0f0f0;font-weight:600}iframe{border:none;width:100%;height:200px;border:1px solid #ccc}</style></head><body><h1>生活导航（导出）</h1><table><thead><tr><th>链接 / 预览</th></tr></thead><tbody>${sites.map(r=>`<tr><td><a href="${r[1]}" target="_blank" style="color:var(--accent);">${r[1]}</a></td><td><iframe src="${r[1]}" class="preview-frame"></iframe></td></tr>`).join('')}</tbody></table></body></html>`;
-  const blob=new Blob([html],{type:'text/html'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url;
-  a.download='comprehensive-navigation.html';
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 /* ===================== 给过滤按钮绑定点击事件 ===================== */
