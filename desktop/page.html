@@ -944,6 +944,9 @@ if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
   const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||('HTTP '+res.status));return data;
  }
  async function blobToBase64(blob){return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]||'');r.onerror=reject;r.readAsDataURL(blob);});}
+  window.__privateSyncDownloadFile=async id=>{const full=await request('/api/files/'+id);const bytes=Uint8Array.from(atob(full.data),c=>c.charCodeAt(0));return new Blob([bytes],{type:full.type||'application/octet-stream'});};
+  window.__privateSyncDeleteFile=async id=>{await request('/api/files/'+id,{method:'DELETE'});};
+  window.__privateSyncRenameFile=async(id,name)=>{await request('/api/files/'+id,{method:'PUT',body:JSON.stringify({name})});};
  async function syncAll(){
   $('syncSaveConfig').click();
   const c=readConfig();if(!c.url||!c.token)throw new Error('缺少连接信息');
@@ -958,16 +961,19 @@ if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
   const local=await warehouseTx('readonly',st=>st.getAll());
   const remoteIds=new Set(remote.map(f=>f.id));
   for(const f of local){
-   if(f.remoteId&&remoteIds.has(f.remoteId))continue;
+   if(f.remoteId&&remoteIds.has(f.remoteId)){
+    const meta=remote.find(x=>x.id===f.remoteId);if(meta&&meta.name!==f.name)await request('/api/files/'+f.remoteId,{method:'PUT',body:JSON.stringify({name:f.name})});
+    if(f.blob){f.blob=null;await warehouseTx('readwrite',st=>st.put(f));}
+    continue;
+   }
+   if(!f.blob)continue;
    const data=await blobToBase64(f.blob);
    const result=await request('/api/files',{method:'POST',body:JSON.stringify({name:f.name,type:f.type,size:f.size,savedAt:f.savedAt,data})});
-   f.remoteId=result.file.id;await warehouseTx('readwrite',st=>st.put(f));remoteIds.add(f.remoteId);
+   f.remoteId=result.file.id;f.blob=null;await warehouseTx('readwrite',st=>st.put(f));remoteIds.add(f.remoteId);
   }
   for(const meta of remote){
    const exists=local.some(f=>f.remoteId===meta.id);if(exists)continue;
-   const full=await request('/api/files/'+meta.id);const bytes=Uint8Array.from(atob(full.data),c=>c.charCodeAt(0));
-   const blob=new Blob([bytes],{type:full.type||'application/octet-stream'});
-   await warehouseTx('readwrite',st=>st.add({name:full.name,type:full.type,size:full.size,savedAt:full.savedAt,blob,remoteId:full.id}));
+   await warehouseTx('readwrite',st=>st.add({name:meta.name,type:meta.type,size:meta.size,savedAt:meta.savedAt,remoteId:meta.id}));
   }
   await renderWarehouse();
   setStatus('同步完成：网站 '+merged.length+' 个；文件 '+(await warehouseTx('readonly',st=>st.getAll())).length+' 个。');
