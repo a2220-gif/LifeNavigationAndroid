@@ -24,7 +24,7 @@ SEARCH_TERMS = ["cosplay", "cosplay costume", "costume photography"]
 def request(url: str, accept: str = "*/*") -> tuple[bytes, str]:
     req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
     with urlopen(req, timeout=25) as response:
-        data = response.read(MAX_BYTES + 1)
+        data = response.read(6 * 1024 * 1024 + 1)
         return data, response.headers.get("Content-Type", "").split(";")[0].lower()
 
 def plain(meta: dict, key: str) -> str:
@@ -56,14 +56,15 @@ def main() -> None:
         params = {
             "action": "query", "format": "json", "formatversion": "2",
             "generator": "search", "gsrnamespace": "6", "gsrlimit": "30",
-            "gsrsearch": "filetype:bitmap " + term,
+            "gsrsearch": term,
             "prop": "imageinfo|categories",
             "iiprop": "url|size|extmetadata", "iiurlwidth": "1600",
-            "cllimit": "50"
+            "cllimit": "30", "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist|Credit"
         }
         try:
             raw, _ = request(API + "?" + urlencode(params), "application/json")
             pages = json.loads(raw).get("query", {}).get("pages", [])
+            print("Search", term, "returned", len(pages), "file records")
         except Exception as exc:
             print("Commons query failed:", exc)
             continue
@@ -71,12 +72,17 @@ def main() -> None:
             if len(entries) >= MAX_IMAGES: break
             title = page.get("title", "")
             cats = " ".join(c.get("title", "") for c in page.get("categories", []))
-            if BLOCKED.search(title + " " + cats): continue
+            if BLOCKED.search(title + " " + cats):
+                print("Filtered explicit category/title:", title)
+                continue
             info = (page.get("imageinfo") or [{}])[0]
             width, height = int(info.get("width", 0)), int(info.get("height", 0))
-            if width < MIN_WIDTH or height < MIN_HEIGHT or width / max(height, 1) < 1.2: continue
+            if width < MIN_WIDTH or height < MIN_HEIGHT or width / max(height, 1) < 1.2:
+                continue
             meta = info.get("extmetadata", {})
-            if not allowed_license(meta): continue
+            if not allowed_license(meta):
+                print("License not approved:", title, plain(meta, "LicenseShortName"), plain(meta, "LicenseUrl"))
+                continue
             url = info.get("thumburl") or info.get("url")
             if not url or not url.startswith("https://upload.wikimedia.org/"): continue
             try:
