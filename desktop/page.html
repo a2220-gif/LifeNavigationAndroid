@@ -437,8 +437,7 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
   const img=new Image();
   img.onload=()=>{
    if(img.naturalWidth<260||img.naturalHeight<180||img.naturalWidth/img.naturalHeight<=1.18){busy=false;return;}
-   layer.style.backgroundImage='url("'+source.replace(/["\\]/g,'\\layer.style.backgroundImage='url("'+source.replace(/["\\]/g,'\\$&')+'")';
-   lastImage=source;busy=false;')+'")';
+   layer.style.backgroundImage='url("'+source.replace(/["\\]/g,'\\$&')+'")';
    lastImage=source;
    if(cacheSettingEnabled()&&window.DesktopBridge&&DesktopBridge.saveBackgroundImage)DesktopBridge.saveBackgroundImage(source);
    busy=false;
