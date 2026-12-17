@@ -32,7 +32,7 @@ ipcMain.handle('site-thumbnail:get', async (_event, pageUrl) => {
 ipcMain.handle('site-thumbnail:fetch', async (_event, pageUrl) => {
  try {
   const dataUrl=await fetchBackgroundImage(String(pageUrl||''));if(!dataUrl)return null;
-  const match=/^data:(image\\/(?:jpeg|png|webp|gif|avif|bmp));base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);if(!match)return null;
+  const match=/^data:(image\/(?:jpeg|png|webp|gif|avif|bmp));base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);if(!match)return null;
   const bytes=Buffer.from(match[2],'base64');if(!bytes.length||bytes.length>5*1024*1024)return null;
   const dir=imageCacheDir();fs.mkdirSync(dir,{recursive:true});const hash=crypto.createHash('sha256').update(bytes).digest('hex');
   const ext=({'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','image/gif':'.gif','image/avif':'.avif','image/bmp':'.bmp'})[match[1].toLowerCase()]||'.img';
