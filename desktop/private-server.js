@@ -69,6 +69,16 @@ function createPrivateServer({ app }) {
         if (!fs.existsSync(file)) return send(404, { error: '文件不存在' });
         const m = JSON.parse(fs.readFileSync(file, 'utf8')); return send(200, m);
       }
+      if (fileMatch && req.method === 'PUT') {
+        const file = path.join(filesDir, fileMatch[1] + '.json');
+        if (!fs.existsSync(file)) return send(404, { error: '文件不存在' });
+        const body = JSON.parse((await readBody(req)).toString('utf8'));
+        if (typeof body.name !== 'string' || !body.name.trim()) return send(400, { error: '文件名称无效' });
+        const meta = JSON.parse(fs.readFileSync(file, 'utf8'));
+        meta.name = body.name.trim().slice(0, 240);
+        writeJson(file, meta);
+        return send(200, { ok: true, file: { id: meta.id, name: meta.name, type: meta.type, size: meta.size, savedAt: meta.savedAt } });
+      }
       if (fileMatch && req.method === 'DELETE') {
         const file = path.join(filesDir, fileMatch[1] + '.json');
         if (fs.existsSync(file)) fs.unlinkSync(file);
