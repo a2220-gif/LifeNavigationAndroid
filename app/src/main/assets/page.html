@@ -488,7 +488,7 @@ function watchPreview(frame,row,url){
  };
  const startOnce=()=>{
   if(started)return;started=true;frame.dataset.started='1';
-  if(note)note.textContent='正在加载预览…';frame.style.display='block';
+  if(note){note.style.display='block';note.textContent='正在加载预览…';}frame.style.display='block';
   timer=setTimeout(finishFailed,10000);frame.src=url;
  };
  frame.addEventListener('load',()=>{
@@ -501,7 +501,7 @@ function watchPreview(frame,row,url){
  frame.addEventListener('error',finishFailed);
  if('IntersectionObserver' in window){
   const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();startOnce();}},{rootMargin:'260px 0px',threshold:0.01});
-  observer.observe(frame);
+  observer.observe(wrap);
  }else startOnce();
 }
 function siteCard([name,url,type]){
@@ -519,8 +519,8 @@ function siteCard([name,url,type]){
  tr.dataset.previewStatus='pending';
  if(currentTab==='photos'){
   const previewWrap=document.createElement('div');previewWrap.className='auto-preview';
-  const note=document.createElement('div');note.className='preview-note';note.textContent='预览等待加载…';
-  const frame=document.createElement('iframe');frame.className='previewFrame';frame.loading='lazy';frame.src='about:blank';frame.style.display='none';frame.title=name+' 预览';
+  const note=document.createElement('div');note.className='preview-note';note.textContent='';note.style.display='none';
+  const frame=document.createElement('iframe');frame.className='previewFrame';frame.loading='eager';frame.src='about:blank';frame.style.display='none';frame.title=name+' 预览';
   previewWrap.append(note,frame);td.appendChild(previewWrap);watchPreview(frame,tr,url);
  }
 tr.appendChild(td);return tr;
