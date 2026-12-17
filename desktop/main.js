@@ -5,7 +5,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 const { fetchBackgroundImage } = require('./image-crawler');
-function imageCacheDir(){return path.join(path.dirname(app.getPath('exe')),'图片缓存');}
+function imageCacheDir(){return path.join(process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(app.getPath('exe')),'图片缓存');}
 ipcMain.handle('background:get-image', async (_event, pageUrl) => fetchBackgroundImage(pageUrl));
 ipcMain.handle('background:save-image', async (_event, dataUrl) => {
  try {
