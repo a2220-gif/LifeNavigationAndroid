@@ -7,14 +7,23 @@ const crypto = require('crypto');
 const { fetchBackgroundImage } = require('./image-crawler');
 function imageCacheDir(){return path.join(process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(app.getPath('exe')),'图片缓存');}
 ipcMain.handle('background:get-image', async (_event, pageUrl) => fetchBackgroundImage(pageUrl));
-ipcMain.handle('background:save-image', async (_event, dataUrl) => {
+ipcMain.handle('background:save-image', async (_event, dataUrl, siteUrl) => {
  try {
   const match=/^data:(image\/(?:jpeg|png|webp|gif|avif|bmp));base64,([A-Za-z0-9+/=]+)$/i.exec(String(dataUrl||''));if(!match)return false;
   const bytes=Buffer.from(match[2],'base64');if(!bytes.length||bytes.length>5*1024*1024)return false;
   const dir=imageCacheDir();fs.mkdirSync(dir,{recursive:true});const hash=crypto.createHash('sha256').update(bytes).digest('hex');
   const ext=({'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','image/gif':'.gif','image/avif':'.avif','image/bmp':'.bmp'})[match[1].toLowerCase()]||'.img';
-  const duplicate=fs.existsSync(dir)&&fs.readdirSync(dir).some(name=>name.startsWith(hash+'.'));if(!duplicate){const target=path.join(dir,hash+ext);fs.writeFileSync(target,bytes,{flag:'wx'});}return true;
+  const duplicate=fs.existsSync(dir)&&fs.readdirSync(dir).some(name=>name.startsWith(hash+'.'));if(!duplicate){const target=path.join(dir,hash+ext);fs.writeFileSync(target,bytes,{flag:'wx'});}
+  const indexPath=path.join(dir,'cache-index.json');let index={};try{index=JSON.parse(fs.readFileSync(indexPath,'utf8'));}catch(_){}index[hash]=String(siteUrl||'asian-photo-cache');fs.writeFileSync(indexPath,JSON.stringify(index));return true;
  }catch(_){return false;}
+});
+ipcMain.handle('background:get-cached-images', async () => {
+ try {
+  const dir=imageCacheDir();if(!fs.existsSync(dir))return [];
+  const indexPath=path.join(dir,'cache-index.json');let index={};try{index=JSON.parse(fs.readFileSync(indexPath,'utf8'));}catch(_){}
+  const files=fs.readdirSync(dir).filter(name=>/^[a-f0-9]{64}\.(?:jpg|png|webp|gif|avif|bmp)$/i.test(name)).map(name=>({name,mtime:fs.statSync(path.join(dir,name)).mtimeMs})).sort((a,b)=>b.mtime-a.mtime).slice(0,8);
+  return files.map(({name})=>{const ext=path.extname(name).toLowerCase();const mime=({'.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.gif':'image/gif','.avif':'image/avif','.bmp':'image/bmp'})[ext]||'image/jpeg';return {source:'data:'+mime+';base64,'+fs.readFileSync(path.join(dir,name)).toString('base64'),siteUrl:index[name.slice(0,64)]||'asian-photo-cache'};});
+ }catch(_){return [];}
 });
 ipcMain.handle('background:delete-image', async (_event, dataUrl) => {
  try {
@@ -22,6 +31,7 @@ ipcMain.handle('background:delete-image', async (_event, dataUrl) => {
   const bytes=Buffer.from(match[2],'base64');if(!bytes.length||bytes.length>5*1024*1024)return false;
   const hash=crypto.createHash('sha256').update(bytes).digest('hex');const dir=imageCacheDir();if(!fs.existsSync(dir))return true;
   for(const name of fs.readdirSync(dir))if(name.startsWith(hash+'.'))fs.unlinkSync(path.join(dir,name));
+  const indexPath=path.join(dir,'cache-index.json');let index={};try{index=JSON.parse(fs.readFileSync(indexPath,'utf8'));}catch(_){}delete index[hash];fs.writeFileSync(indexPath,JSON.stringify(index));
   return true;
  }catch(_){return false;}
 });
