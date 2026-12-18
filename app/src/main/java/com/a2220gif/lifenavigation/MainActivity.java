@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
    File dir=backgroundCacheDir();if(!dir.exists()&&!dir.mkdirs())return;
    File log=new File(dir,"background-crawl.log"),previous=new File(dir,"background-crawl.previous.log");
    if(log.exists()&&log.length()>2*1024*1024){if(previous.exists())previous.delete();log.renameTo(previous);}
-   String line=System.currentTimeMillis()+" ["+event+"] "+String.valueOf(detail).replace("\\r"," ").replace("\\n"," ")+"\\n";
+   String line=System.currentTimeMillis()+" ["+event+"] "+String.valueOf(detail).replace("\r"," ").replace("\n"," ")+"\n";
    try(FileOutputStream out=new FileOutputStream(log,true)){out.write(line.getBytes("UTF-8"));}
   }catch(Exception ignored){}
  }
