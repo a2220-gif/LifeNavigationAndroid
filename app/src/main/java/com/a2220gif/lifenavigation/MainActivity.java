@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
     .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
     .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_NONE)
     .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_NONE)
-    .setMinFaceSize(0.08f).enableTracking().build();
+    .setMinFaceSize(0.05f).enableTracking().build();
    detector=FaceDetection.getClient(options);
    java.util.List<Face> faces=Tasks.await(detector.process(InputImage.fromBitmap(bitmap,0)),10,TimeUnit.SECONDS);
    double imageArea=(double)bitmap.getWidth()*bitmap.getHeight();
