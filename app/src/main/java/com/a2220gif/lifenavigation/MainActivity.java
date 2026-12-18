@@ -200,7 +200,8 @@ public class MainActivity extends Activity {
      c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setInstanceFollowRedirects(true);
      c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");c.setRequestProperty("Accept","image/*");if(pageUrl!=null&&pageUrl.startsWith("http"))c.setRequestProperty("Referer",pageUrl);
      int status=c.getResponseCode();String type=(c.getContentType()==null?"":c.getContentType().split(";")[0]).toLowerCase();
-     if(status<200||status>=300||!type.startsWith("image/"))return;
+     if(status<200||status>=300){backgroundLog("image-http-error","url="+imageUrl+" status="+status+" type="+type);return;}
+     if(!type.startsWith("image/")){backgroundLog("image-mime-reject","url="+imageUrl+" status="+status+" type="+type);return;}
      InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
      while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024){in.close();backgroundLog("download-reject","over-20MB url="+imageUrl);return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length==0)return;
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
