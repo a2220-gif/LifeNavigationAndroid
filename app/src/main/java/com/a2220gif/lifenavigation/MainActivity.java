@@ -182,7 +182,7 @@ public class MainActivity extends Activity {
   });
  }
  @Override protected void onCreate(Bundle state){
-  super.onCreate(state);backgroundCacheDir().mkdirs();webView=new WebView(this);setContentView(webView);WebSettings s=webView.getSettings();
+  super.onCreate(state);backgroundCacheDir().mkdirs();new File(backgroundCacheDir(),"未通过识别").mkdirs();webView=new WebView(this);setContentView(webView);WebSettings s=webView.getSettings();
   s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setDatabaseEnabled(true);s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(true);s.setLoadsImagesAutomatically(true);s.setLoadWithOverviewMode(true);s.setUseWideViewPort(true);
   webView.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();String scheme=u.getScheme();if("http".equals(scheme)||"https".equals(scheme)){v.loadUrl(u.toString());return true;}return false;}});
   webView.addJavascriptInterface(new Object(){
@@ -195,8 +195,9 @@ public class MainActivity extends Activity {
      int status=c.getResponseCode();String type=(c.getContentType()==null?"":c.getContentType().split(";")[0]).toLowerCase();
      if(status<200||status>=300||!type.startsWith("image/"))return;
      InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
-     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length<16)return;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<360||bounds.outHeight<480||bounds.outHeight<=bounds.outWidth*1.05)return;
+     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length==0)return;
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
+     if(data.length<16){saveRejectedRecognitionImage(data,ext);return;}BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<360||bounds.outHeight<480||bounds.outHeight<=bounds.outWidth*1.05){saveRejectedRecognitionImage(data,ext);return;}
      if(!hasPersonFaceOrBody(data)){saveRejectedRecognitionImage(data,ext);return;}
      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
      File dir=backgroundCacheDir();if(!dir.exists()&&!dir.mkdirs())return;
