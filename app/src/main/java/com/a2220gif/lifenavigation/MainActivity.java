@@ -59,7 +59,8 @@ public class MainActivity extends Activity {
  private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
  private byte[] pendingDownloadBytes;
  private String pendingDownloadName,pendingDownloadMime;
- private final ExecutorService backgroundExecutor=Executors.newFixedThreadPool(4);
+ private final ExecutorService backgroundExecutor=Executors.newSingleThreadExecutor();
+ private final Set<String> activeCrawlerRequests=java.util.concurrent.ConcurrentHashMap.newKeySet();
  private File backgroundCacheDir(){
   File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);
   if(base==null)base=getFilesDir();
@@ -221,6 +222,7 @@ public class MainActivity extends Activity {
    String raw=h.group(1)!=null?h.group(1):(h.group(2)!=null?h.group(2):h.group(3));
    try{
     URL u=new URL(new URL(pageUrl),raw);String path=u.getPath().toLowerCase();
+    if(path.matches(".*(?:eula|terms?|privacy|policy|cookie|dmca|contact|about|login|logout)(?:[-_/].*|$)"))continue;
     if(!("https".equalsIgnoreCase(u.getProtocol())||"http".equalsIgnoreCase(u.getProtocol())))continue;
     if(!u.getHost().equalsIgnoreCase(host))continue;
     if(path.matches(".*\\.(?:jpe?g|png|webp|gif|avif|svg|pdf|zip|mp4|mp3|css|js|woff2?)(?:$).*"))continue;
@@ -303,30 +305,47 @@ public class MainActivity extends Activity {
   }
  }
  private void fetchImages(String pageUrl,String requestId){
+  String requestKey=pageUrl==null?"":pageUrl.trim().replaceAll("#.*$","");
+  if(requestKey.isEmpty())return;
+  if(!activeCrawlerRequests.add(requestKey)){
+   backgroundLog("ai-crawler-duplicate-skip","url="+requestKey+" requestId="+requestId);
+   runOnUiThread(()->{if(webView!=null){String id=requestId.replaceAll("[^a-zA-Z0-9_-]","");webView.evaluateJavascript("window.__bgCandidates&&window.__bgCandidates('"+id+"','[]');",null);}});
+   return;
+  }
   backgroundExecutor.execute(()->{
-   LinkedHashSet<String> visited=new LinkedHashSet<>();ArrayList<String> frontier=new ArrayList<>();frontier.add(pageUrl);
-   java.util.LinkedHashMap<String,Integer> candidates=new java.util.LinkedHashMap<>();
-   long deadline=System.currentTimeMillis()+40000;int pages=0;
-   while(!frontier.isEmpty()&&pages<6&&System.currentTimeMillis()<deadline&&candidates.size()<360){
-    String current=frontier.remove(0);if(current==null||!visited.add(current))continue;pages++;
-    backgroundLog("ai-crawler-visit","page="+pages+" url="+current);
-    String html=downloadHtmlPage(current);String rendered=renderPageForCrawler(current);
-    if((html==null||html.isEmpty())&&(rendered==null||rendered.isEmpty()))continue;
-    if(html==null)html="";if(rendered!=null&&!rendered.isEmpty()){html=html+" "+rendered;backgroundLog("ai-crawler-render-success","url="+current+" renderedChars="+rendered.length());}
-    JSONArray extracted=extractImages(html,current);
-    for(int i=0;i<extracted.length()&&candidates.size()<360;i++){
-     String image=extracted.optString(i,"");if(!image.isEmpty())candidates.put(image,imageRelevance("",image));
+   JSONArray images=new JSONArray();
+   long started=System.currentTimeMillis();
+   try{
+    LinkedHashSet<String> visited=new LinkedHashSet<>();
+    ArrayList<String> frontier=new ArrayList<>();frontier.add(requestKey);
+    java.util.LinkedHashMap<String,Integer> candidates=new java.util.LinkedHashMap<>();
+    long deadline=started+40000;int pages=0;
+    while(!frontier.isEmpty()&&pages<5&&System.currentTimeMillis()<deadline&&candidates.size()<240){
+     String current=frontier.remove(0);if(current==null||!visited.add(current))continue;pages++;
+     backgroundLog("ai-crawler-visit","page="+pages+" url="+current);
+     String html=downloadHtmlPage(current);
+     String rendered=renderPageForCrawler(current);
+     if((html==null||html.isEmpty())&&(rendered==null||rendered.isEmpty()))continue;
+     if(html==null)html="";
+     if(rendered!=null&&!rendered.isEmpty()){html=html+" "+rendered;backgroundLog("ai-crawler-render-success","url="+current+" renderedChars="+rendered.length());}
+     JSONArray extracted=extractImages(html,current);
+     for(int i=0;i<extracted.length()&&candidates.size()<240;i++){
+      String image=extracted.optString(i,"");if(!image.isEmpty())candidates.put(image,imageRelevance("",image));
+     }
+     ArrayList<String> next=discoverImagePages(html,current);
+     for(String link:next)if(!visited.contains(link)&&!frontier.contains(link)&&frontier.size()<20)frontier.add(link);
+     frontier.sort((a,b)->Integer.compare(crawlPageRelevance(b),crawlPageRelevance(a)));
+     backgroundLog("ai-crawler-progress","pages="+pages+" candidates="+candidates.size()+" discovered="+next.size()+" queued="+frontier.size());
     }
-    ArrayList<String> next=discoverImagePages(html,current);
-    for(String link:next)if(!visited.contains(link)&&!frontier.contains(link)&&frontier.size()<30)frontier.add(link);
-    frontier.sort((a,b)->Integer.compare(crawlPageRelevance(b),crawlPageRelevance(a)));
-    backgroundLog("ai-crawler-progress","pages="+pages+" candidates="+candidates.size()+" discovered="+next.size()+" queued="+frontier.size());
+    for(String image:candidates.keySet()){images.put(image);if(images.length()>=200)break;}
+   }catch(Exception e){
+    backgroundLog("ai-crawler-task-error","url="+requestKey+" error="+e.getClass().getSimpleName()+":"+e.getMessage());
+   }finally{
+    activeCrawlerRequests.remove(requestKey);
+    backgroundLog("ai-crawler-finished","url="+requestKey+" candidates="+images.length()+" elapsedMs="+(System.currentTimeMillis()-started));
+    final String json=images.toString();
+    runOnUiThread(()->{if(webView!=null){String id=requestId.replaceAll("[^a-zA-Z0-9_-]","");webView.evaluateJavascript("window.__bgCandidates&&window.__bgCandidates('"+id+"',"+JSONObject.quote(json)+");",null);}});
    }
-   ArrayList<String> ordered=new ArrayList<>(candidates.keySet());
-   JSONArray images=new JSONArray();for(String image:ordered){images.put(image);if(images.length()>=300)break;}
-   backgroundLog("ai-crawler-finished","pages="+pages+" visited="+visited.size()+" candidates="+images.length()+" elapsedMs="+(40000-(deadline-System.currentTimeMillis())));
-   final String json=images.toString();
-   runOnUiThread(()->{if(webView!=null){String id=requestId.replaceAll("[^a-zA-Z0-9_-]","");webView.evaluateJavascript("window.__bgCandidates&&window.__bgCandidates('"+id+"',"+JSONObject.quote(json)+");",null);}});
   });
  }
  @Override protected void onCreate(Bundle state){
