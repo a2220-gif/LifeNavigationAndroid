@@ -164,7 +164,7 @@ public class MainActivity extends Activity {
  private JSONArray extractImages(String html,String pageUrl){
   java.util.Map<String,Integer> ranked=new java.util.HashMap<>();
   Pattern attr=Pattern.compile("([\\w:-]+)\\s*=\\s*(?:\\\"([^\\\"]*)\\\"|'([^']*)'|([^\\s>]+))");
-  Pattern tags=Pattern.compile("<(?:img|source|meta|link)\\b[^>]*>",Pattern.CASE_INSENSITIVE);
+  Pattern tags=Pattern.compile("<(?:img|source|meta|link|video|a)\\b[^>]*>",Pattern.CASE_INSENSITIVE);
   Matcher tag=tags.matcher(html);
   while(tag.find()&&ranked.size()<600){
    String raw=tag.group();java.util.Map<String,String> a=new java.util.HashMap<>();Matcher m=attr.matcher(raw);
@@ -173,7 +173,7 @@ public class MainActivity extends Activity {
    String lower=raw.toLowerCase();boolean imageTag=lower.startsWith("<img")||lower.startsWith("<source");
    if(!(imageTag||meta.contains("image")||meta.contains("thumbnail")||meta.contains("poster")))continue;
    ArrayList<String> values=new ArrayList<>();
-   for(String k:new String[]{"data-src","data-original","data-original-src","data-lazy-src","data-lazy","data-url","data-image","data-img","data-echo","data-cfsrc","data-ks-lazyload","data-actualsrc","data-zoom-image","data-flickity-lazyload","src","content","href"})if(a.containsKey(k))values.add(a.get(k));
+   for(String k:new String[]{"data-src","data-original","data-original-src","data-lazy-src","data-lazy","data-url","data-image","data-img","data-echo","data-cfsrc","data-ks-lazyload","data-actualsrc","data-zoom-image","data-flickity-lazyload","data-bg","data-background","data-poster","src","content","href","poster"})if(a.containsKey(k))values.add(a.get(k));
    for(String key:new String[]{"srcset","data-srcset"})if(a.containsKey(key))for(String part:a.get(key).split(",")){String[] bits=part.trim().split("\\s+");if(bits.length>0)values.add(bits[0]);}
    String hint=raw+" "+a.getOrDefault("alt","")+" "+a.getOrDefault("title","")+" "+a.getOrDefault("class","")+" "+a.getOrDefault("id","");
    for(String v:values){Set<String> one=new LinkedHashSet<>();addImageCandidate(one,pageUrl,v);for(String url:one)ranked.merge(url,imageRelevance(hint,url),Math::max);}
@@ -192,19 +192,76 @@ public class MainActivity extends Activity {
   if(v.isEmpty()||v.startsWith("data:")||v.startsWith("blob:")||v.startsWith("javascript:"))return;
   try{URL u=new URL(new URL(pageUrl),v);String protocol=u.getProtocol();if("https".equalsIgnoreCase(protocol)||"http".equalsIgnoreCase(protocol))found.add(u.toString());}catch(Exception ignored){}
  }
+ // 页面线索评分：优先深入相册、写真集、作品集和分页，不离开用户添加的网址主站。
+ private int crawlPageRelevance(String text){
+  String v=String.valueOf(text).toLowerCase();int score=0;
+  for(String k:new String[]{"gallery","album","photo","photos","photobook","picture","image","model","portrait","cosplay","coser","gravure","写真","写真集","相册","图集","作品","模特","写真馆"})if(v.contains(k))score+=8;
+  for(String k:new String[]{"page=","/page/","/album/","/gallery/","/photo/","/photos/","/picture/","/works/"})if(v.contains(k))score+=5;
+  for(String k:new String[]{"login","logout","register","signup","privacy","terms","contact","cart","checkout","search","javascript:"})if(v.contains(k))score-=20;
+  return score;
+ }
+ private ArrayList<String> discoverImagePages(String html,String pageUrl){
+  java.util.Map<String,Integer> found=new java.util.HashMap<>();
+  Pattern links=Pattern.compile("<a\\\\b[^>]*>",Pattern.CASE_INSENSITIVE);Matcher m=links.matcher(html);
+  Pattern href=Pattern.compile("href\\\\s*=\\\\s*(?:\\\\\\\"([^\\\\\\\"]*)\\\\\\\"|'([^']*)'|([^\\\\s>]+))",Pattern.CASE_INSENSITIVE);
+  String host="";try{host=new URL(pageUrl).getHost().toLowerCase();}catch(Exception ignored){}
+  while(m.find()&&found.size()<80){
+   String tag=m.group();Matcher h=href.matcher(tag);if(!h.find())continue;
+   String raw=h.group(1)!=null?h.group(1):(h.group(2)!=null?h.group(2):h.group(3));
+   try{
+    URL u=new URL(new URL(pageUrl),raw);String path=u.getPath().toLowerCase();
+    if(!("http".equalsIgnoreCase(u.getProtocol())||"https".equalsIgnoreCase(u.getProtocol())))continue;
+    if(!u.getHost().equalsIgnoreCase(host))continue;
+    if(path.matches(".*\\\\.(?:jpe?g|png|webp|gif|avif|svg|pdf|zip|mp4|mp3|css|js|woff2?)(?:$).*"))continue;
+    if(path.matches(".*/(?:login|logout|register|signup|cart|checkout|account|search)(?:/.*)?"))continue;
+    String target=u.getProtocol()+"://"+u.getAuthority()+u.getPath()+(u.getQuery()==null?"":"?"+u.getQuery());
+    int score=crawlPageRelevance(tag+" "+target);
+    if(score>0)found.merge(target,score,Math::max);
+   }catch(Exception ignored){}
+  }
+  ArrayList<java.util.Map.Entry<String,Integer>> sorted=new ArrayList<>(found.entrySet());
+  sorted.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));
+  ArrayList<String> out=new ArrayList<>();for(java.util.Map.Entry<String,Integer> e:sorted){out.add(e.getKey());if(out.size()>=24)break;}return out;
+ }
+ private String downloadHtmlPage(String pageUrl){
+  HttpURLConnection c=null;
+  try{
+   URL u=new URL(pageUrl);if(!"https".equalsIgnoreCase(u.getProtocol())&&!"http".equalsIgnoreCase(u.getProtocol()))return null;
+   c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(6000);c.setReadTimeout(7000);c.setInstanceFollowRedirects(true);
+   c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");
+   c.setRequestProperty("Accept","text/html,application/xhtml+xml,application/json;q=0.8");
+   int status=c.getResponseCode();String type=c.getContentType();
+   backgroundLog("ai-crawler-page","url="+pageUrl+" status="+status+" type="+type);
+   if(status<200||status>=300||type==null||(!type.toLowerCase().contains("html")&&!type.toLowerCase().contains("xhtml")))return null;
+   InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
+   while((n=in.read(buf))!=-1){if(bytes.size()+n>2*1024*1024)break;bytes.write(buf,0,n);}in.close();
+   return new String(bytes.toByteArray(),"UTF-8");
+  }catch(Exception e){backgroundLog("ai-crawler-page-error","url="+pageUrl+" error="+e.getClass().getSimpleName()+":"+e.getMessage());return null;}
+  finally{if(c!=null)c.disconnect();}
+ }
+ // 自适应多页爬取：从入口页扩展到同站高相关相册/分页，边抓取边累计候选；
+ // 人脸与人体姿态识别仍在图片落盘前执行，识别反馈决定继续尝试后续候选。
  private void fetchImages(String pageUrl,String requestId){
   backgroundExecutor.execute(()->{
-   JSONArray images=new JSONArray();HttpURLConnection c=null;
-   try{
-    URL u=new URL(pageUrl);if(!"https".equalsIgnoreCase(u.getProtocol())&&!"http".equalsIgnoreCase(u.getProtocol()))throw new Exception("Unsupported");
-    backgroundLog("crawl-start",pageUrl);c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(7000);c.setReadTimeout(7000);c.setInstanceFollowRedirects(true);
-    c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");c.setRequestProperty("Accept","text/html,application/xhtml+xml");
-    int status=c.getResponseCode();String type=c.getContentType();backgroundLog("page-response","url="+pageUrl+" status="+status+" type="+type);
-    if(status>=200&&status<300&&type!=null&&type.toLowerCase().contains("html")){
-     InputStream in=c.getInputStream();BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"));StringBuilder html=new StringBuilder();String line;
-     while((line=reader.readLine())!=null&&html.length()<3000000)html.append(line).append('\n');reader.close();images=extractImages(html.toString(),c.getURL().toString());backgroundLog("html-extract","url="+pageUrl+" candidates="+images.length());
+   LinkedHashSet<String> visited=new LinkedHashSet<>();ArrayList<String> frontier=new ArrayList<>();frontier.add(pageUrl);
+   java.util.LinkedHashMap<String,Integer> candidates=new java.util.LinkedHashMap<>();
+   long deadline=System.currentTimeMillis()+40000;int pages=0;
+   while(!frontier.isEmpty()&&pages<6&&System.currentTimeMillis()<deadline&&candidates.size()<360){
+    String current=frontier.remove(0);if(current==null||!visited.add(current))continue;pages++;
+    backgroundLog("ai-crawler-visit","page="+pages+" url="+current);
+    String html=downloadHtmlPage(current);if(html==null)continue;
+    JSONArray extracted=extractImages(html,current);
+    for(int i=0;i<extracted.length()&&candidates.size()<360;i++){
+     String image=extracted.optString(i,"");if(!image.isEmpty())candidates.put(image,imageRelevance("",image));
     }
-   }catch(Exception e){backgroundLog("page-fetch-error","url="+pageUrl+" error="+e.getClass().getSimpleName()+":"+e.getMessage());}finally{if(c!=null)c.disconnect();}
+    ArrayList<String> next=discoverImagePages(html,current);
+    for(String link:next)if(!visited.contains(link)&&!frontier.contains(link)&&frontier.size()<30)frontier.add(link);
+    frontier.sort((a,b)->Integer.compare(crawlPageRelevance(b),crawlPageRelevance(a)));
+    backgroundLog("ai-crawler-progress","pages="+pages+" candidates="+candidates.size()+" discovered="+next.size()+" queued="+frontier.size());
+   }
+   ArrayList<String> ordered=new ArrayList<>(candidates.keySet());
+   JSONArray images=new JSONArray();for(String image:ordered){images.put(image);if(images.length()>=300)break;}
+   backgroundLog("ai-crawler-finished","pages="+pages+" visited="+visited.size()+" candidates="+images.length()+" elapsedMs="+(40000-(deadline-System.currentTimeMillis())));
    final String json=images.toString();
    runOnUiThread(()->{if(webView!=null){String id=requestId.replaceAll("[^a-zA-Z0-9_-]","");webView.evaluateJavascript("window.__bgCandidates&&window.__bgCandidates('"+id+"',"+JSONObject.quote(json)+");",null);}});
   });
