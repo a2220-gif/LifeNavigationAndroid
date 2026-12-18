@@ -29,7 +29,7 @@ function candidatesFrom(html, base) {
     const score = relevanceScore(String(hint) + ' ' + u);
     if (!ranked.has(u) || ranked.get(u) < score) ranked.set(u, score);
   };
-  const tags = html.match(/<(?:meta|img|source|link)\b[^>]*>/gi) || [];
+  const tags = html.match(/<(?:meta|img|source|link|video|a)\b[^>]*>/gi) || [];
   for (const tag of tags) {
     const attrs = {};
     for (const m of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? '';
