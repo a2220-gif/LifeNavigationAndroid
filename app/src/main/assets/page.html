@@ -296,7 +296,13 @@ let bgDislikeProfiles=JSON.parse(localStorage.getItem('bgDislikeProfiles')||'[]'
 function bgTokens(v){return String(v||'').toLowerCase().replace(/https?:\/\//g,' ').replace(/[^a-z0-9\u4e00-\u9fff]+/g,' ').split(/\s+/).filter(x=>x.length>2&&!['https','www','jpg','jpeg','webp','image','images','photo','photos','upload','uploads','thumb','large','small'].includes(x));}
 function bgSimilarity(a,b){const aa=new Set(bgTokens(a)),bb=new Set(bgTokens(b));if(!aa.size||!bb.size)return 0;let n=0;aa.forEach(x=>{if(bb.has(x))n++;});return n/Math.max(aa.size,bb.size);}
 function bgPreferenceWeight(u){let weight=0;for(const x of bgLikeProfiles){const sim=bgSimilarity(u,x);if(sim>.18)weight+=Math.round(40*sim);}for(const x of bgDislikeProfiles){const sim=bgSimilarity(u,x);if(sim>.18)weight-=Math.round(40*sim);}return Math.max(-100,Math.min(100,weight));}
-function bgRejected(u){return false;}
+function bgRejected(u){
+  if(typeof u!=='string'||!u.trim())return true;
+  try{
+    const parsed=new URL(u);
+    return !['http:','https:'].includes(parsed.protocol)||!parsed.hostname||!!parsed.username||!!parsed.password;
+  }catch(_){return true;}
+}
 function bgPreferred(u){return bgPreferenceWeight(u)>0;}
 function setGlobalBackground(item,add=true){if(!item||!item.source)return;bgCurrentUrl=item.sourceUrl||item.siteUrl||'';document.getElementById('globalBackgroundImage').src=item.source;if(add&&!bgItems.some(x=>x.source===item.source&&x.sourceUrl===item.sourceUrl))bgItems.push(item);bgIndex=bgItems.indexOf(item);}
 function nextGlobalBackground(){const status=document.getElementById('bgSwitchStatus');const eligible=bgItems.map((x,i)=>({x,i,weight:bgPreferenceWeight(x&&(x.sourceUrl||x.siteUrl)||'')})).filter(v=>v.x&&v.x.source).sort((a,b)=>b.weight-a.weight);if(eligible.length<2){if(status){status.textContent=eligible.length?'目前只有一张可用背景，暂时无法切换':'暂无可用背景图片';status.classList.add('show');}return false;}const next=eligible.find(v=>v.i!==bgIndex)||eligible[0];bgIndex=next.i;bgCurrentUrl=next.x.sourceUrl||next.x.siteUrl||'';document.getElementById('globalBackgroundImage').src=next.x.source;if(status){status.textContent='背景已切换';status.classList.add('show');setTimeout(()=>status.classList.remove('show'),1200);}return true;}
@@ -314,7 +320,18 @@ document.addEventListener('touchend',e=>{
 document.getElementById('bgLike').addEventListener('click',()=>{if(!bgCurrentUrl)return;bgLikeProfiles=[...new Set([...bgLikeProfiles,bgCurrentUrl])];localStorage.setItem('bgLikeProfiles',JSON.stringify(bgLikeProfiles));nextGlobalBackground();});
 document.getElementById('bgDislike').addEventListener('click',()=>{if(!bgCurrentUrl)return;bgDislikeProfiles=[...new Set([...bgDislikeProfiles,bgCurrentUrl])];localStorage.setItem('bgDislikeProfiles',JSON.stringify(bgDislikeProfiles));nextGlobalBackground();});
 const bgPortraitMode=!!window.AndroidBridge;
-function bgImageMatchesOrientation(src){return new Promise(resolve=>{const probe=new Image();probe.onload=()=>resolve((probe.naturalWidth||0)>0&&(probe.naturalHeight||0)>0);probe.onerror=()=>resolve(false);probe.src=src;});}
+function bgImageMatchesOrientation(src){
+  return new Promise(resolve=>{
+    const probe=new Image();
+    probe.onload=()=>{
+      const width=probe.naturalWidth||0,height=probe.naturalHeight||0;
+      if(width<1||height<1){resolve(false);return;}
+      resolve(!bgPortraitMode||height>=width);
+    };
+    probe.onerror=()=>resolve(false);
+    probe.src=src;
+  });
+}
 function parseCachedBackgrounds(raw){try{const v=typeof raw==='string'?JSON.parse(raw):raw;return Array.isArray(v)?v:[];}catch(_){return [];}}
 function addBackgroundCandidate(url,siteUrl){if(!url||bgRejected(siteUrl))return;if(window.AndroidBridge&&AndroidBridge.cacheBackgroundImage){bgImageMatchesOrientation(url).then(ok=>{if(!ok||bgRejected(siteUrl))return;AndroidBridge.cacheBackgroundImage(url,siteUrl);setGlobalBackground({source:url,sourceUrl:siteUrl,siteUrl});});return;}if(window.DesktopBridge&&DesktopBridge.fetchBackgroundImage){DesktopBridge.fetchBackgroundImage(siteUrl).then(data=>{if(data&&!bgRejected(siteUrl)){DesktopBridge.saveBackgroundImage(data,siteUrl);setGlobalBackground({source:data,sourceUrl:siteUrl,siteUrl});}}).catch(()=>{});}}
 let bgCrawlQueue=[],bgCrawlBusy=false,bgCrawlPos=0,bgUserActiveUntil=0;
