@@ -48,8 +48,8 @@ public class MainActivity extends Activity {
  }
  private JSONArray extractImages(String html,String pageUrl){
   java.util.Map<String,Integer> ranked=new java.util.HashMap<>();
-  Pattern attr=Pattern.compile("([\\\\w:-]+)\\\\s*=\\\\s*(?:\\\"([^\\\"]*)\\\"|'([^']*)'|([^\\\\s>]+))");
-  Pattern tags=Pattern.compile("<(?:img|source|meta|link)\\\\b[^>]*>",Pattern.CASE_INSENSITIVE);
+  Pattern attr=Pattern.compile("([\\w:-]+)\\s*=\\s*(?:\\\"([^\\\"]*)\\\"|'([^']*)'|([^\\s>]+))");
+  Pattern tags=Pattern.compile("<(?:img|source|meta|link)\\b[^>]*>",Pattern.CASE_INSENSITIVE);
   Matcher tag=tags.matcher(html);
   while(tag.find()&&ranked.size()<180){
    String raw=tag.group();java.util.Map<String,String> a=new java.util.HashMap<>();Matcher m=attr.matcher(raw);
@@ -59,14 +59,14 @@ public class MainActivity extends Activity {
    if(!(imageTag||meta.contains("image")||meta.contains("thumbnail")||meta.contains("poster")))continue;
    ArrayList<String> values=new ArrayList<>();
    for(String k:new String[]{"data-src","data-original","data-original-src","data-lazy-src","data-lazy","data-url","data-image","data-img","data-echo","data-cfsrc","data-ks-lazyload","data-actualsrc","data-zoom-image","data-flickity-lazyload","src","content","href"})if(a.containsKey(k))values.add(a.get(k));
-   for(String key:new String[]{"srcset","data-srcset"})if(a.containsKey(key))for(String part:a.get(key).split(",")){String[] bits=part.trim().split("\\\\s+");if(bits.length>0)values.add(bits[0]);}
+   for(String key:new String[]{"srcset","data-srcset"})if(a.containsKey(key))for(String part:a.get(key).split(",")){String[] bits=part.trim().split("\\s+");if(bits.length>0)values.add(bits[0]);}
    String hint=raw+" "+a.getOrDefault("alt","")+" "+a.getOrDefault("title","")+" "+a.getOrDefault("class","")+" "+a.getOrDefault("id","");
    for(String v:values){Set<String> one=new LinkedHashSet<>();addImageCandidate(one,pageUrl,v);for(String url:one)ranked.merge(url,imageRelevance(hint,url),Math::max);}
   }
-  Matcher css=Pattern.compile("background(?:-image)?\\\\s*:[^;{}]{0,240}?url\\\\(\\\\s*(['\\\"]?)(.*?)\\\\1\\\\s*\\\\)",Pattern.CASE_INSENSITIVE).matcher(html);
+  Matcher css=Pattern.compile("background(?:-image)?\\s*:[^;{}]{0,240}?url\\(\\s*(['\\\"]?)(.*?)\\1\\s*\\)",Pattern.CASE_INSENSITIVE).matcher(html);
   while(css.find()&&ranked.size()<180){Set<String> one=new LinkedHashSet<>();addImageCandidate(one,pageUrl,css.group(2));for(String url:one)ranked.merge(url,imageRelevance(css.group(),url),Math::max);}
-  String scripts=html.replace("\\\\/","/");
-  Matcher jsonImages=Pattern.compile("(?i)[\\\"']([^\\\"'\\\\s<>]{8,500}\\\\.(?:jpe?g|png|webp|gif|avif)(?:\\\\?[^\\\"'\\\\s<>]*)?)[\\\"']").matcher(scripts);
+  String scripts=html.replace("\\/","/");
+  Matcher jsonImages=Pattern.compile("(?i)[\\\"']([^\\\"'\\s<>]{8,500}\\.(?:jpe?g|png|webp|gif|avif)(?:\\?[^\\\"'\\s<>]*)?)[\\\"']").matcher(scripts);
   while(jsonImages.find()&&ranked.size()<180){Set<String> one=new LinkedHashSet<>();addImageCandidate(one,pageUrl,jsonImages.group(1));for(String url:one)ranked.merge(url,imageRelevance(jsonImages.group(),url),Math::max);}
   ArrayList<java.util.Map.Entry<String,Integer>> sorted=new ArrayList<>(ranked.entrySet());
   sorted.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));
