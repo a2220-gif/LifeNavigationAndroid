@@ -1,7 +1,7 @@
 const MAX_HTML = 3 * 1024 * 1024;
 const MAX_IMAGE = 5 * 1024 * 1024;
 const TIMEOUT = 9000;
-const MAX_CANDIDATES = 180;
+const MAX_CANDIDATES = 600;
 
 function absolute(value, base) {
   if (!value) return null;
@@ -15,7 +15,9 @@ function relevanceScore(text) {
   const s = String(text || '').toLowerCase();
   let score = 0;
   for (const word of ['asian','korean','japanese','chinese','taiwan','gravure','cosplay','coser','model','portrait','photo book','photobook','gallery','写真','写真集','人像','模特','sexy','glamour','lingerie','swimsuit','bikini','underwear','erotic','nude','uncensored']) if (s.includes(word)) score += 5;
-  for (const word of ['avatar','logo','icon','sprite','emoji','badge','button','qrcode','favicon','placeholder','loading','tracking','pixel','banner','ad-']) if (s.includes(word)) score -= 30;
+  for (const word of ['hero','featured','main-image','mainvisual','primary-image','gallery-item','photo-item','portrait','large']) if (s.includes(word)) score += 8;
+  for (const word of ['thumbnail','thumb','small','mini','preview','avatar','profile-icon']) if (s.includes(word)) score -= 12;
+  for (const word of ['logo','icon','sprite','emoji','badge','button','qrcode','favicon','placeholder','loading','tracking','pixel','banner','ad-']) if (s.includes(word)) score -= 30;
   return score;
 }
 
