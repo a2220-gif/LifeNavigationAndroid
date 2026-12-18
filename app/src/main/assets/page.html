@@ -323,7 +323,7 @@ window.__bgAppendCandidates=function(id,json){const site=bgCrawlQueue.find(x=>x.
 window.__collectLiveBackgroundImages=function(pageUrl,id){
  const found=new Set();const add=v=>{if(!v)return;v=String(v).trim();if(!v||v.startsWith('data:')||v.startsWith('blob:'))return;try{found.add(new URL(v,pageUrl).href);}catch(_){}};
  const scan=doc=>{try{doc.querySelectorAll('img,picture source,video[poster]').forEach(el=>{['currentSrc','src','data-src','data-original','data-lazy-src','data-srcset','srcset','data-full','data-large','data-bg','data-background','poster'].forEach(k=>{let v=el[k]||el.getAttribute(k);if(v){if(k.toLowerCase().includes('srcset'))v.split(',').forEach(x=>add(x.trim().split(/\\s+/)[0]));else add(v);}});});
- doc.querySelectorAll('[style]').forEach(el=>{const st=el.getAttribute('style')||'';for(const m of st.matchAll(/url\\((?:['"])?([^)'"]+)/gi))add(m[1]);});
+ doc.querySelectorAll('[style]').forEach(el=>{const st=el.getAttribute('style')||'';for(const m of st.matchAll(/url\((?:['"])?([^)'"]+)/gi))add(m[1]);});
  doc.querySelectorAll('meta[property="og:image"],meta[name="twitter:image"]').forEach(el=>add(el.content));}catch(_){}};
  scan(document);document.querySelectorAll('iframe').forEach(frame=>{try{if(frame.contentDocument)scan(frame.contentDocument);}catch(_){}});
  if(window.AndroidBridge&&AndroidBridge.submitLiveImageCandidates)AndroidBridge.submitLiveImageCandidates(pageUrl,id,JSON.stringify(Array.from(found)));
