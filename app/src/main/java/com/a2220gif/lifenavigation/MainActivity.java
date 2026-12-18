@@ -132,7 +132,25 @@ public class MainActivity extends Activity {
   }catch(Exception ignored){}finally{if(detector!=null)detector.close();if(bitmap!=null)bitmap.recycle();}
   return false;
  }
- private boolean hasPersonFaceOrBody(byte[] data){return hasPersonFace(data)||hasPersonBody(data);}
+ // 三路人物识别融合结果：人脸与人体姿态分别提供证据，人物层负责融合，不把单一模型失败当作否定。
+ private static class PersonRecognitionResult {
+  final boolean faceDetected,bodyDetected,personDetected;
+  final float faceScore,bodyScore,personScore;
+  PersonRecognitionResult(boolean face,boolean body){
+   faceDetected=face;bodyDetected=body;
+   faceScore=face?0.85f:0.0f;bodyScore=body?0.80f:0.0f;
+   personDetected=face||body;
+   personScore=face&&body?0.98f:(face?faceScore:(body?bodyScore:0.0f));
+  }
+ }
+ // AI人物识别融合层：人脸识别与人体形态/姿态识别独立运行，任一可靠证据即可确认人物。
+ // 双路同时命中时提高融合置信度；日志用于分析识别表现和后续规则迭代。
+ private PersonRecognitionResult recognizePerson(byte[] data){
+  boolean face=hasPersonFace(data);
+  boolean body=hasPersonBody(data);
+  return new PersonRecognitionResult(face,body);
+ }
+ private boolean hasPersonFaceOrBody(byte[] data){return recognizePerson(data).personDetected;}
 
  private int imageRelevance(String hint,String url){
   String s=(String.valueOf(hint)+" "+String.valueOf(url)).toLowerCase();
@@ -208,7 +226,7 @@ public class MainActivity extends Activity {
      while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length==0)return;
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
      if(data.length<16){backgroundLog("image-invalid","too-small url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<1||bounds.outHeight<1||bounds.outHeight<=bounds.outWidth){backgroundLog("image-orientation-reject","size="+bounds.outWidth+"x"+bounds.outHeight+" url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}
-     boolean face=hasPersonFace(data),body=hasPersonBody(data);backgroundLog("ai-result","face="+face+" body="+body+" url="+imageUrl);if(!face&&!body){backgroundLog("ai-reject","url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}
+     PersonRecognitionResult ai=recognizePerson(data);backgroundLog("ai-result","person="+ai.personDetected+" personScore="+ai.personScore+" face="+ai.faceDetected+" faceScore="+ai.faceScore+" body="+ai.bodyDetected+" bodyScore="+ai.bodyScore+" url="+imageUrl);if(!ai.personDetected){backgroundLog("ai-reject","reason=no-face-or-body-evidence url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}
      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
      File dir=backgroundCacheDir();if(!dir.exists()&&!dir.mkdirs())return;
      String key=hash.toString();File[] existing=dir.listFiles();String cachedName=key+ext;
