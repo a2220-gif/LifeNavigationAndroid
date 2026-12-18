@@ -2,6 +2,14 @@
 package com.a2220gif.lifenavigation;
 import android.app.Activity;
 import android.graphics.BitmapFactory;
+import android.graphics.Bitmap;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.face.Face;
+import com.google.mlkit.vision.face.FaceDetection;
+import com.google.mlkit.vision.face.FaceDetector;
+import com.google.mlkit.vision.face.FaceDetectorOptions;
+import com.google.android.gms.tasks.Tasks;
+import java.util.concurrent.TimeUnit;
 import android.webkit.JavascriptInterface;
 import android.util.Base64;
 import java.io.OutputStream;
@@ -39,6 +47,34 @@ public class MainActivity extends Activity {
  private byte[] pendingDownloadBytes;
  private String pendingDownloadName,pendingDownloadMime;
  private final ExecutorService backgroundExecutor=Executors.newFixedThreadPool(4);
+
+
+ // 本地视觉AI门禁：使用随应用打包的 ML Kit 人脸检测模型，不上传图片。
+ // 只接受检测到清晰、占比足够的人脸；识别失败一律拒绝，避免旧缓存绕过筛选。
+ private boolean hasPersonFace(byte[] data){
+  Bitmap bitmap=null;FaceDetector detector=null;
+  try{
+   BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
+   BitmapFactory.decodeByteArray(data,0,data.length,opts);
+   if(opts.outWidth<1||opts.outHeight<1)return false;
+   int sample=1;while(Math.max(opts.outWidth/sample,opts.outHeight/sample)>1280)sample*=2;
+   opts.inJustDecodeBounds=false;opts.inSampleSize=sample;opts.inPreferredConfig=Bitmap.Config.ARGB_8888;
+   bitmap=BitmapFactory.decodeByteArray(data,0,data.length,opts);if(bitmap==null)return false;
+   FaceDetectorOptions options=new FaceDetectorOptions.Builder()
+    .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
+    .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_NONE)
+    .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_NONE)
+    .setMinFaceSize(0.08f).enableTracking().build();
+   detector=FaceDetection.getClient(options);
+   java.util.List<Face> faces=Tasks.await(detector.process(InputImage.fromBitmap(bitmap,0)),10,TimeUnit.SECONDS);
+   double imageArea=(double)bitmap.getWidth()*bitmap.getHeight();
+   for(Face face:faces){android.graphics.Rect b=face.getBoundingBox();
+    double area=(double)Math.max(0,b.width())*Math.max(0,b.height());
+    if(area/imageArea>=0.008&&b.width()>=36&&b.height()>=36)return true;
+   }
+  }catch(Exception ignored){}finally{if(detector!=null)detector.close();if(bitmap!=null)bitmap.recycle();}
+  return false;
+ }
 
  private int imageRelevance(String hint,String url){
   String s=(String.valueOf(hint)+" "+String.valueOf(url)).toLowerCase();
@@ -109,7 +145,7 @@ public class MainActivity extends Activity {
      int status=c.getResponseCode();String type=(c.getContentType()==null?"":c.getContentType().split(";")[0]).toLowerCase();
      if(status<200||status>=300||!type.startsWith("image/"))return;
      InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
-     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length<16)return;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<450||bounds.outHeight<700||bounds.outHeight<=bounds.outWidth*1.12)return;
+     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length<16)return;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<450||bounds.outHeight<700||bounds.outHeight<=bounds.outWidth*1.12)return;if(!hasPersonFace(data))return;
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
      File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File dir=new File(base,"图片缓存");if(!dir.exists()&&!dir.mkdirs())return;
@@ -129,8 +165,8 @@ public class MainActivity extends Activity {
      for(File file:files){if(!file.isFile()||file.length()>5*1024*1024||count>=8)continue;
       String name=file.getName().toLowerCase();String mime=name.endsWith(".png")?"image/png":name.endsWith(".webp")?"image/webp":name.endsWith(".gif")?"image/gif":name.endsWith(".avif")?"image/avif":"image/jpeg";
       String siteUrl="asian-photo-cache";for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(file.getName().equals(String.valueOf(entry.getValue()))){siteUrl=entry.getKey();break;}
-      try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)break;bytes.write(buf,0,n);}
-       JSONObject item=new JSONObject();item.put("source","data:"+mime+";base64,"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP));item.put("siteUrl",siteUrl);out.put(item);count++;
+      try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)break;bytes.write(buf,0,n);}byte[] cachedData=bytes.toByteArray();if(cachedData.length==0||!hasPersonFace(cachedData))continue;
+       JSONObject item=new JSONObject();item.put("source","data:"+mime+";base64,"+Base64.encodeToString(cachedData,Base64.NO_WRAP));item.put("siteUrl",siteUrl);out.put(item);count++;
       }catch(Exception ignored){}
      }
      return out.toString();
