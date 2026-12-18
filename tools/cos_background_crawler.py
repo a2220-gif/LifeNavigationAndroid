@@ -18,8 +18,8 @@ DESKTOP_DIR = ROOT / "desktop" / "backgrounds"
 API = "https://commons.wikimedia.org/w/api.php"
 USER_AGENT = "LifeNavigationBackgroundCrawler/1.0 (https://github.com/a2220-gif/LifeNavigationAndroid; open-license background fetcher)"
 MAX_IMAGES = 10
-MAX_BYTES = 1200 * 1024
-MIN_WIDTH, MIN_HEIGHT = 700, 420
+MAX_BYTES = 20 * 1024 * 1024
+MIN_WIDTH, MIN_HEIGHT = 1, 1
 BLOCKED = re.compile(r"\b(nude|nudity|porn|pornographic|erotic|sexually explicit|sexual content|xxx)\b", re.I)
 SEARCH_TERMS = ["cosplay", "cosplay costume", "costume photography"]
 
@@ -28,7 +28,7 @@ def request(url: str, accept: str = "*/*") -> tuple[bytes, str]:
         req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
         try:
             with urlopen(req, timeout=25) as response:
-                data = response.read(6 * 1024 * 1024 + 1)
+                data = response.read(20 * 1024 * 1024 + 1)
                 return data, response.headers.get("Content-Type", "").split(";")[0].lower()
         except HTTPError as exc:
             if exc.code not in (429, 500, 502, 503, 504) or attempt == 3:
@@ -87,7 +87,7 @@ def main() -> None:
                 continue
             info = (page.get("imageinfo") or [{}])[0]
             width, height = int(info.get("width", 0)), int(info.get("height", 0))
-            if width < MIN_WIDTH or height < MIN_HEIGHT or width / max(height, 1) < 1.05:
+            if width < MIN_WIDTH or height < MIN_HEIGHT or height <= width:
                 continue
             meta = info.get("extmetadata", {})
             print("Candidate metadata:", title, width, height, plain(meta, "LicenseShortName"), plain(meta, "LicenseUrl"))
