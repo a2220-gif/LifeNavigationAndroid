@@ -57,6 +57,15 @@ public class MainActivity extends Activity {
   if(base==null)base=getFilesDir();
   return new File(base,"图片缓存");
  }
+ private void saveRejectedRecognitionImage(byte[] data,String ext)throws Exception{
+  File dir=new File(backgroundCacheDir(),"未通过识别");
+  if(!dir.exists()&&!dir.mkdirs())return;
+  byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);
+  StringBuilder hash=new StringBuilder();
+  for(byte b:digest)hash.append(String.format("%02x",b));
+  File out=new File(dir,hash.toString()+ext);
+  if(!out.exists())try(FileOutputStream stream=new FileOutputStream(out)){stream.write(data);}
+ }
 
 
  // 本地人物形体识别：使用 ML Kit Pose Detection 检测人体姿态关键点，不要求识别到脸。
@@ -186,8 +195,9 @@ public class MainActivity extends Activity {
      int status=c.getResponseCode();String type=(c.getContentType()==null?"":c.getContentType().split(";")[0]).toLowerCase();
      if(status<200||status>=300||!type.startsWith("image/"))return;
      InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
-     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length<16)return;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<360||bounds.outHeight<480||bounds.outHeight<=bounds.outWidth*1.05)return;if(!hasPersonFaceOrBody(data))return;
+     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length<16)return;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<360||bounds.outHeight<480||bounds.outHeight<=bounds.outWidth*1.05)return;
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
+     if(!hasPersonFaceOrBody(data)){saveRejectedRecognitionImage(data,ext);return;}
      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
      File dir=backgroundCacheDir();if(!dir.exists()&&!dir.mkdirs())return;
      String key=hash.toString();File[] existing=dir.listFiles();String cachedName=key+ext;
