@@ -38,11 +38,14 @@ function candidatesFrom(html, base) {
     const hint = tag + ' ' + (attrs.alt || '') + ' ' + (attrs.title || '') + ' ' + (attrs.class || '') + ' ' + (attrs.id || '');
     if (tagName === 'meta') {
       if (/image|thumbnail|poster/.test(key)) add(attrs.content, hint + ' ' + key);
-    } else if (tagName === 'img' || tagName === 'source') {
-      for (const attr of ['data-src','data-original','data-original-src','data-lazy-src','data-lazy','data-url','data-image','data-img','data-echo','data-cfsrc','data-ks-lazyload','data-actualsrc','data-zoom-image','data-flickity-lazyload','src']) add(attrs[attr], hint);
+    } else if (tagName === 'img' || tagName === 'source' || tagName === 'video') {
+      for (const attr of ['data-src','data-original','data-original-src','data-lazy-src','data-lazy','data-url','data-image','data-img','data-echo','data-cfsrc','data-ks-lazyload','data-actualsrc','data-zoom-image','data-flickity-lazyload','data-bg','data-background','data-poster','poster','src']) add(attrs[attr], hint);
+      for (const [attr, value] of Object.entries(attrs)) if (attr.startsWith('data-') && /src|image|img|lazy|original|poster|zoom|background/.test(attr)) add(value, hint);
       for (const attr of ['srcset','data-srcset']) if (attrs[attr]) {
-        for (const entry of attrs[attr].split(',')) add(entry.trim().split(/\s+/)[0], hint);
+        for (const entry of attrs[attr].split(',')) add(entry.trim().split(/\\s+/)[0], hint);
       }
+    } else if (tagName === 'a') {
+      if (/\\.(?:jpe?g|png|webp|gif|avif)(?:[?#]|$)/i.test(attrs.href || '')) add(attrs.href, hint);
     } else if (tagName === 'link' && /image_src|preload/i.test(attrs.rel || '') && /image/i.test(attrs.as || 'image')) add(attrs.href, hint);
     if (ranked.size >= MAX_CANDIDATES) break;
   }
@@ -56,6 +59,30 @@ function candidatesFrom(html, base) {
     for (const m of normalized.matchAll(embedded)) { add(m[1], m[0]); if (ranked.size >= MAX_CANDIDATES) break; }
   }
   return [...ranked.entries()].sort((a, b) => b[1] - a[1]).map(([url, score]) => ({ url, score }));
+}
+
+function discoverPages(html, baseUrl) {
+  const base = new URL(baseUrl);
+  const found = new Map();
+  const anchorTags = html.match(/<a\\b[^>]*>/gi) || [];
+  for (const tag of anchorTags) {
+    const href = /href\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i.exec(tag);
+    if (!href) continue;
+    const raw = href[1] ?? href[2] ?? href[3] ?? '';
+    try {
+      const u = new URL(raw, base);
+      if (!/^https?:$/.test(u.protocol) || u.hostname !== base.hostname) continue;
+      if (/\\.(?:jpe?g|png|webp|gif|avif|svg|pdf|zip|mp4|mp3|css|js|woff2?)(?:$)/i.test(u.pathname)) continue;
+      if (/\\/(?:login|logout|register|signup|cart|checkout|account|search)(?:\\/|$)/i.test(u.pathname)) continue;
+      u.hash = '';
+      const value = u.href;
+      const score = relevanceScore(tag + ' ' + value) +
+        (/gallery|album|photo|picture|model|portrait|cosplay|coser|gravure|写真|相册|图集|作品/i.test(value) ? 20 : 0) +
+        (/page=|\\/page\\//i.test(value) ? 8 : 0);
+      if (score > 0 && value !== base.href) found.set(value, Math.max(score, found.get(value) || 0));
+    } catch (_) {}
+  }
+  return [...found.entries()].sort((a,b) => b[1] - a[1]).slice(0, 24).map(([url]) => url);
 }
 
 async function fetchWithTimeout(url, options = {}) {
@@ -115,22 +142,44 @@ async function fetchOneImage(imageUrl, referer) {
 
 async function fetchBackgroundImage(pageUrl) {
   try {
-    const page = new URL(pageUrl);
-    if (!/^https?:$/.test(page.protocol)) return null;
-    const response = await fetchWithTimeout(page.href, { headers: {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
-      'Accept': 'text/html,application/xhtml+xml',
-      'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
-    }});
-    if (!response.ok || !/html/i.test(response.headers.get('content-type') || '')) return null;
-    const html = (await response.text()).slice(0, MAX_HTML);
-    const urls = candidatesFrom(html, response.url || page.href);
-    for (let i = 0; i < urls.length; i += 16) {
-      const batch = await Promise.all(urls.slice(i, i + 16).map(item => fetchOneImage(item.url, response.url || page.href).then(result => result ? { ...result, relevance: item.score } : null)));
-      const valid = batch.filter(Boolean).sort((a, b) => (b.relevance * 100000000 + b.area) - (a.relevance * 100000000 + a.area));
+    const entry = new URL(pageUrl);
+    if (!/^https?:$/.test(entry.protocol)) return null;
+    const visited = new Set();
+    const queue = [entry.href];
+    const ranked = new Map();
+    const deadline = Date.now() + 35000;
+    let pages = 0;
+    while (queue.length && pages < 6 && Date.now() < deadline && ranked.size < 360) {
+      const current = queue.shift();
+      if (!current || visited.has(current)) continue;
+      visited.add(current);
+      pages++;
+      const response = await fetchWithTimeout(current, { headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml',
+        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
+      }});
+      if (!response.ok || !/html/i.test(response.headers.get('content-type') || '')) continue;
+      const html = (await response.text()).slice(0, MAX_HTML);
+      const base = response.url || current;
+      for (const item of candidatesFrom(html, base)) {
+        if (!ranked.has(item.url) || ranked.get(item.url) < item.score) ranked.set(item.url, item.score);
+        if (ranked.size >= 360) break;
+      }
+      for (const link of discoverPages(html, base)) {
+        if (!visited.has(link) && !queue.includes(link) && queue.length < 30) queue.push(link);
+      }
+      queue.sort((a,b) => relevanceScore(b) - relevanceScore(a));
+    }
+    const urls = [...ranked.entries()].sort((a,b) => b[1] - a[1]).map(([url, score]) => ({url, score}));
+    for (let i = 0; i < urls.length; i += 12) {
+      const batch = await Promise.all(urls.slice(i, i + 12).map(item =>
+        fetchOneImage(item.url, entry.href).then(result => result ? {...result, relevance: item.score} : null)));
+      const valid = batch.filter(Boolean).sort((a,b) =>
+        (b.relevance * 100000000 + b.area) - (a.relevance * 100000000 + a.area));
       if (valid.length) return valid[0].data;
     }
-  } catch (_) { }
+  } catch (_) {}
   return null;
 }
 

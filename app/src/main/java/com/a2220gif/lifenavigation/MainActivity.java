@@ -170,10 +170,11 @@ public class MainActivity extends Activity {
    String raw=tag.group();java.util.Map<String,String> a=new java.util.HashMap<>();Matcher m=attr.matcher(raw);
    while(m.find()){String v=m.group(2)!=null?m.group(2):(m.group(3)!=null?m.group(3):m.group(4));a.put(m.group(1).toLowerCase(),v);}
    String meta=(a.getOrDefault("property","")+" "+a.getOrDefault("name","")+" "+a.getOrDefault("rel","")).toLowerCase();
-   String lower=raw.toLowerCase();boolean imageTag=lower.startsWith("<img")||lower.startsWith("<source");
+   String lower=raw.toLowerCase();String hrefValue=a.getOrDefault("href","");boolean imageLink=lower.startsWith("<a")&&hrefValue.matches("(?i).*\\\\.(?:jpe?g|png|webp|gif|avif)(?:\\\\?.*)?$");boolean imageTag=lower.startsWith("<img")||lower.startsWith("<source")||lower.startsWith("<video")||imageLink;
    if(!(imageTag||meta.contains("image")||meta.contains("thumbnail")||meta.contains("poster")))continue;
    ArrayList<String> values=new ArrayList<>();
    for(String k:new String[]{"data-src","data-original","data-original-src","data-lazy-src","data-lazy","data-url","data-image","data-img","data-echo","data-cfsrc","data-ks-lazyload","data-actualsrc","data-zoom-image","data-flickity-lazyload","data-bg","data-background","data-poster","src","content","href","poster"})if(a.containsKey(k))values.add(a.get(k));
+   for(java.util.Map.Entry<String,String> entry:a.entrySet()){String key=entry.getKey();if(key.startsWith("data-")&&(key.contains("src")||key.contains("image")||key.contains("img")||key.contains("lazy")||key.contains("original")||key.contains("poster")||key.contains("zoom")||key.contains("background")))values.add(entry.getValue());}
    for(String key:new String[]{"srcset","data-srcset"})if(a.containsKey(key))for(String part:a.get(key).split(",")){String[] bits=part.trim().split("\\s+");if(bits.length>0)values.add(bits[0]);}
    String hint=raw+" "+a.getOrDefault("alt","")+" "+a.getOrDefault("title","")+" "+a.getOrDefault("class","")+" "+a.getOrDefault("id","");
    for(String v:values){Set<String> one=new LinkedHashSet<>();addImageCandidate(one,pageUrl,v);for(String url:one)ranked.merge(url,imageRelevance(hint,url),Math::max);}
