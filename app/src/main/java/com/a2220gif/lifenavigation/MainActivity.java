@@ -203,22 +203,31 @@ public class MainActivity extends Activity {
  }
  private ArrayList<String> discoverImagePages(String html,String pageUrl){
   java.util.Map<String,Integer> found=new java.util.HashMap<>();
-  Pattern links=Pattern.compile("<a\\\\b[^>]*>",Pattern.CASE_INSENSITIVE);Matcher m=links.matcher(html);
-  Pattern href=Pattern.compile("href\\\\s*=\\\\s*(?:\\\\\\\"([^\\\\\\\"]*)\\\\\\\"|'([^']*)'|([^\\\\s>]+))",Pattern.CASE_INSENSITIVE);
+  Pattern links=Pattern.compile("(?is)<a\\b([^>]*)>(.*?)</a>");
+  Matcher m=links.matcher(html);
+  Pattern href=Pattern.compile("href\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))",Pattern.CASE_INSENSITIVE);
   String host="";try{host=new URL(pageUrl).getHost().toLowerCase();}catch(Exception ignored){}
-  while(m.find()&&found.size()<80){
-   String tag=m.group();Matcher h=href.matcher(tag);if(!h.find())continue;
+  while(m.find()&&found.size()<100){
+   String tag=m.group(1);String linkText=m.group(2).replaceAll("<[^>]+>"," ");
+   Matcher h=href.matcher(tag);if(!h.find())continue;
    String raw=h.group(1)!=null?h.group(1):(h.group(2)!=null?h.group(2):h.group(3));
    try{
     URL u=new URL(new URL(pageUrl),raw);String path=u.getPath().toLowerCase();
-    if(!("http".equalsIgnoreCase(u.getProtocol())||"https".equalsIgnoreCase(u.getProtocol())))continue;
+    if(!("https".equalsIgnoreCase(u.getProtocol())||"http".equalsIgnoreCase(u.getProtocol())))continue;
     if(!u.getHost().equalsIgnoreCase(host))continue;
-    if(path.matches(".*\\\\.(?:jpe?g|png|webp|gif|avif|svg|pdf|zip|mp4|mp3|css|js|woff2?)(?:$).*"))continue;
+    if(path.matches(".*\\.(?:jpe?g|png|webp|gif|avif|svg|pdf|zip|mp4|mp3|css|js|woff2?)(?:$).*"))continue;
     if(path.matches(".*/(?:login|logout|register|signup|cart|checkout|account|search)(?:/.*)?"))continue;
     String target=u.getProtocol()+"://"+u.getAuthority()+u.getPath()+(u.getQuery()==null?"":"?"+u.getQuery());
-    int score=crawlPageRelevance(tag+" "+target);
+    int score=crawlPageRelevance(tag+" "+linkText+" "+target);
     if(score>0)found.merge(target,score,Math::max);
    }catch(Exception ignored){}
+  }
+  // 同站 iframe 也可能承载相册或图片列表。
+  Pattern frames=Pattern.compile("<iframe\\b[^>]*\\bsrc\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))",Pattern.CASE_INSENSITIVE);
+  Matcher fm=frames.matcher(html);
+  while(fm.find()&&found.size()<120){
+   String raw=fm.group(1)!=null?fm.group(1):(fm.group(2)!=null?fm.group(2):fm.group(3));
+   try{URL u=new URL(new URL(pageUrl),raw);if(u.getHost().equalsIgnoreCase(host)&&("http".equalsIgnoreCase(u.getProtocol())||"https".equalsIgnoreCase(u.getProtocol()))){String target=u.toString();int score=crawlPageRelevance(target)+4;if(score>0)found.merge(target,score,Math::max);}}catch(Exception ignored){}
   }
   ArrayList<java.util.Map.Entry<String,Integer>> sorted=new ArrayList<>(found.entrySet());
   sorted.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));
