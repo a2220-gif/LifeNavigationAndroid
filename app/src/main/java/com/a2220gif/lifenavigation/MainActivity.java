@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
  private int imageRelevance(String hint,String url){
   String s=(String.valueOf(hint)+" "+String.valueOf(url)).toLowerCase();
   int score=0;
-  for(String k:new String[]{"asian","korean","japanese","chinese","taiwan","gravure","cosplay","coser","model","portrait","写真","写真集","人像","模特","写真图","gallery","photo","photobook","cover","主图"})if(s.contains(k))score+=5;
+  for(String k:new String[]{"asian","korean","japanese","chinese","taiwan","gravure","cosplay","coser","model","portrait","写真","写真集","人像","模特","写真图","gallery","photo","photobook","cover","主图","sexy","glamour","lingerie","swimsuit","bikini","underwear","erotic","nude","uncensored"})if(s.contains(k))score+=5;
   for(String k:new String[]{"avatar","logo","icon","sprite","emoji","badge","button","qrcode","favicon","placeholder","loading","tracking","pixel","banner","ad-"})if(s.contains(k))score-=30;
   return score;
  }
