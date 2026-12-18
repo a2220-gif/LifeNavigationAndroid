@@ -52,6 +52,13 @@ public class MainActivity extends Activity {
  private byte[] pendingDownloadBytes;
  private String pendingDownloadName,pendingDownloadMime;
  private final ExecutorService backgroundExecutor=Executors.newFixedThreadPool(4);
+ private synchronized void backgroundLog(String stage,String detail){
+  try{File dir=backgroundCacheDir();if(!dir.exists())dir.mkdirs();File log=new File(dir,"background-crawl.log");
+   if(log.exists()&&log.length()>2*1024*1024){File old=new File(dir,"background-crawl.previous.log");if(old.exists())old.delete();log.renameTo(old);}
+   String line=System.currentTimeMillis()+" ["+stage+"] "+String.valueOf(detail).replace("\n"," ")+"\n";
+   try(FileOutputStream out=new FileOutputStream(log,true)){out.write(line.getBytes("UTF-8"));}
+  }catch(Exception ignored){}
+ }
  private File backgroundCacheDir(){
   File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);
   if(base==null)base=getFilesDir();
@@ -145,7 +152,7 @@ public class MainActivity extends Activity {
    String lower=raw.toLowerCase();boolean imageTag=lower.startsWith("<img")||lower.startsWith("<source");
    if(!(imageTag||meta.contains("image")||meta.contains("thumbnail")||meta.contains("poster")))continue;
    ArrayList<String> values=new ArrayList<>();
-   for(String k:new String[]{"data-src","data-original","data-original-src","data-lazy-src","data-lazy","data-url","data-image","data-img","data-echo","data-cfsrc","data-ks-lazyload","data-actualsrc","data-zoom-image","data-flickity-lazyload","src","content","href"})if(a.containsKey(k))values.add(a.get(k));
+   for(String k:new String[]{"data-src","data-original","data-original-src","data-lazy-src","data-lazy","data-url","data-image","data-img","data-echo","data-cfsrc","data-ks-lazyload","data-actualsrc","data-zoom-image","data-flickity-lazyload","data-background","data-bg","data-bg-src","data-large","data-full","data-hi-res-src","src","content","href"})if(a.containsKey(k))values.add(a.get(k));
    for(String key:new String[]{"srcset","data-srcset"})if(a.containsKey(key))for(String part:a.get(key).split(",")){String[] bits=part.trim().split("\\s+");if(bits.length>0)values.add(bits[0]);}
    String hint=raw+" "+a.getOrDefault("alt","")+" "+a.getOrDefault("title","")+" "+a.getOrDefault("class","")+" "+a.getOrDefault("id","");
    for(String v:values){Set<String> one=new LinkedHashSet<>();addImageCandidate(one,pageUrl,v);for(String url:one)ranked.merge(url,imageRelevance(hint,url),Math::max);}
@@ -169,15 +176,15 @@ public class MainActivity extends Activity {
    JSONArray images=new JSONArray();HttpURLConnection c=null;
    try{
     URL u=new URL(pageUrl);if(!"https".equalsIgnoreCase(u.getProtocol())&&!"http".equalsIgnoreCase(u.getProtocol()))throw new Exception("Unsupported");
-    c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(7000);c.setReadTimeout(7000);c.setInstanceFollowRedirects(true);
+    c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setInstanceFollowRedirects(true);
     c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");c.setRequestProperty("Accept","text/html,application/xhtml+xml");
-    int status=c.getResponseCode();String type=c.getContentType();
+    int status=c.getResponseCode();String type=c.getContentType();backgroundLog("page-response","url="+pageUrl+" status="+status+" contentType="+type);
     if(status>=200&&status<300&&type!=null&&type.toLowerCase().contains("html")){
      InputStream in=c.getInputStream();BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"));StringBuilder html=new StringBuilder();String line;
-     while((line=reader.readLine())!=null&&html.length()<3000000)html.append(line).append('\n');reader.close();images=extractImages(html.toString(),c.getURL().toString());
+     while((line=reader.readLine())!=null&&html.length()<3000000)html.append(line).append('\n');reader.close();images=extractImages(html.toString(),c.getURL().toString());backgroundLog("html-extract","url="+pageUrl+" htmlChars="+html.length()+" candidates="+images.length());
     }
-   }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
-   final String json=images.toString();
+   }catch(Exception e){backgroundLog("page-fetch-error","url="+pageUrl+" error="+e);}finally{if(c!=null)c.disconnect();}
+   final String json=images.toString();backgroundLog("candidate-result","url="+pageUrl+" candidates="+images.length());
    runOnUiThread(()->{if(webView!=null){String id=requestId.replaceAll("[^a-zA-Z0-9_-]","");webView.evaluateJavascript("window.__bgCandidates&&window.__bgCandidates('"+id+"',"+JSONObject.quote(json)+");",null);}});
   });
  }
@@ -190,22 +197,27 @@ public class MainActivity extends Activity {
    @JavascriptInterface public void cacheBackgroundImage(String imageUrl,String pageUrl){
     backgroundExecutor.execute(()->{HttpURLConnection c=null;boolean cachedOk=false;try{
      URL u=new URL(imageUrl);if(!"https".equalsIgnoreCase(u.getProtocol())&&!"http".equalsIgnoreCase(u.getProtocol()))return;
-     c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(9000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(true);
+     c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setInstanceFollowRedirects(true);
      c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");c.setRequestProperty("Accept","image/*");if(pageUrl!=null&&pageUrl.startsWith("http"))c.setRequestProperty("Referer",pageUrl);
      int status=c.getResponseCode();String type=(c.getContentType()==null?"":c.getContentType().split(";")[0]).toLowerCase();
      if(status<200||status>=300||!type.startsWith("image/"))return;
      InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
-     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length==0)return;
+     while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024){in.close();backgroundLog("download-reject","over-20MB url="+imageUrl);return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length==0)return;
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
-     if(data.length<16){saveRejectedRecognitionImage(data,ext);return;}BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<360||bounds.outHeight<480||bounds.outHeight<=bounds.outWidth*1.05){saveRejectedRecognitionImage(data,ext);return;}
-     if(!hasPersonFaceOrBody(data)){saveRejectedRecognitionImage(data,ext);return;}
+     if(data.length<16){backgroundLog("image-invalid","url="+imageUrl+" bytes="+data.length);saveRejectedRecognitionImage(data,ext);return;}
+     BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);
+     backgroundLog("image-downloaded","url="+imageUrl+" bytes="+data.length+" mime="+type+" width="+bounds.outWidth+" height="+bounds.outHeight);
+     if(bounds.outWidth<1||bounds.outHeight<1){backgroundLog("image-decode-failed","url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}
+     if(bounds.outHeight<=bounds.outWidth){backgroundLog("image-orientation-reject","url="+imageUrl+" width="+bounds.outWidth+" height="+bounds.outHeight);saveRejectedRecognitionImage(data,ext);return;}
+     boolean face=hasPersonFace(data);boolean body=hasPersonBody(data);backgroundLog("ai-result","url="+imageUrl+" face="+face+" body="+body);
+     if(!face&&!body){backgroundLog("ai-reject","url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}
      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
      File dir=backgroundCacheDir();if(!dir.exists()&&!dir.mkdirs())return;
      String key=hash.toString();File[] existing=dir.listFiles();String cachedName=key+ext;
      if(existing!=null)for(File f:existing)if(f.getName().startsWith(key+".")){cachedName=f.getName();break;}
      File out=new File(dir,cachedName);if(!out.exists())try(FileOutputStream stream=new FileOutputStream(out)){stream.write(data);}
-     cachedOk=true;getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString(pageUrl,cachedName).apply();runOnUiThread(()->{if(webView!=null){String cached=getCachedSiteThumbnail(pageUrl);webView.evaluateJavascript("window.__siteThumbCached("+JSONObject.quote(pageUrl)+","+JSONObject.quote(cached)+");window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",true);",null);}});
-    }catch(Exception ignored){}finally{if(c!=null)c.disconnect();if(!cachedOk)runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});}});
+     cachedOk=true;getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString(pageUrl,cachedName).apply();backgroundLog("image-cache-success","page="+pageUrl+" file="+cachedName+" bytes="+data.length);runOnUiThread(()->{if(webView!=null){String cached=getCachedSiteThumbnail(pageUrl);webView.evaluateJavascript("window.__siteThumbCached("+JSONObject.quote(pageUrl)+","+JSONObject.quote(cached)+");window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",true);",null);}});
+    }catch(Exception e){backgroundLog("image-download-error","url="+imageUrl+" error="+e);}finally{if(c!=null)c.disconnect();if(!cachedOk)runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});}});
    }
    @JavascriptInterface public String getCachedBackgroundImages(){
     try{
@@ -214,10 +226,10 @@ public class MainActivity extends Activity {
      java.util.Arrays.sort(files,(x,y)->Long.compare(y.lastModified(),x.lastModified()));
      android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
      JSONArray out=new JSONArray();int count=0;
-     for(File file:files){if(!file.isFile()||file.length()>5*1024*1024||count>=60)continue;
+     for(File file:files){if(!file.isFile()||file.length()>20*1024*1024||count>=200||file.getName().endsWith(".log"))continue;
       String name=file.getName().toLowerCase();String mime=name.endsWith(".png")?"image/png":name.endsWith(".webp")?"image/webp":name.endsWith(".gif")?"image/gif":name.endsWith(".avif")?"image/avif":"image/jpeg";
       String siteUrl="asian-photo-cache";for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(file.getName().equals(String.valueOf(entry.getValue()))){siteUrl=entry.getKey();break;}
-      try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)break;bytes.write(buf,0,n);}byte[] cachedData=bytes.toByteArray();if(cachedData.length==0||!hasPersonFaceOrBody(cachedData))continue;
+      try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024)break;bytes.write(buf,0,n);}byte[] cachedData=bytes.toByteArray();if(cachedData.length==0||!hasPersonFaceOrBody(cachedData))continue;
        JSONObject item=new JSONObject();item.put("source","data:"+mime+";base64,"+Base64.encodeToString(cachedData,Base64.NO_WRAP));item.put("siteUrl",siteUrl);out.put(item);count++;
       }catch(Exception ignored){}
      }
@@ -229,9 +241,9 @@ public class MainActivity extends Activity {
      android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
      String cachedName=prefs.getString(pageUrl,null);if(cachedName==null)return "";
      File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File file=new File(new File(base,"图片缓存"),cachedName);
-     if(!file.isFile()||file.length()>5*1024*1024)return "";
+     if(!file.isFile()||file.length()>20*1024*1024)return "";
      String lower=cachedName.toLowerCase();String mime=lower.endsWith(".png")?"image/png":lower.endsWith(".webp")?"image/webp":lower.endsWith(".gif")?"image/gif":lower.endsWith(".avif")?"image/avif":"image/jpeg";
-     try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)return "";bytes.write(buf,0,n);}return "data:"+mime+";base64,"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);}
+     try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024)return "";bytes.write(buf,0,n);}return "data:"+mime+";base64,"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);}
     }catch(Exception ignored){return "";}
    }
    @JavascriptInterface public void deleteCachedBackgroundImage(String imageUrl,String pageUrl){
@@ -263,7 +275,9 @@ public class MainActivity extends Activity {
      runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/zip");i.putExtra(Intent.EXTRA_TITLE,pendingDownloadName);startActivityForResult(i,2026);});
     }catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(MainActivity.this,"导出失败",android.widget.Toast.LENGTH_SHORT).show());}});
    }
-   @JavascriptInterface public void requestImageCandidates(String url,String id){fetchImages(url,id);}
+   @JavascriptInterface public void requestImageCandidates(String url,String id){backgroundLog("crawl-start","url="+url+" id="+id);fetchImages(url,id);runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__collectLiveBackgroundImages&&window.__collectLiveBackgroundImages("+JSONObject.quote(url)+","+JSONObject.quote(id)+")",null);});}
+   @JavascriptInterface public void submitLiveImageCandidates(String url,String id,String json){backgroundLog("webview-dom","url="+url+" id="+id+" chars="+(json==null?0:json.length()));runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgAppendCandidates&&window.__bgAppendCandidates("+JSONObject.quote(id)+","+JSONObject.quote(json==null?"[]":json)+")",null);});}
+   @JavascriptInterface public void exportBackgroundLogs(){runOnUiThread(()->{try{File log=new File(backgroundCacheDir(),"background-crawl.log");byte[] data;if(log.isFile()){try(InputStream in=new FileInputStream(log);java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)bytes.write(buf,0,n);data=bytes.toByteArray();}}else data="暂无抓取日志".getBytes("UTF-8");pendingDownloadName="生活导航-背景抓取详细日志.txt";pendingDownloadMime="text/plain";pendingDownloadBytes=data;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/plain");i.putExtra(Intent.EXTRA_TITLE,pendingDownloadName);startActivityForResult(i,2026);}catch(Exception e){backgroundLog("log-export-error",e.toString());android.widget.Toast.makeText(MainActivity.this,"导出日志失败："+e.getMessage(),android.widget.Toast.LENGTH_LONG).show();}});}
   },"AndroidBridge");
   webView.setWebChromeClient(new WebChromeClient(){
    @Override public boolean onShowFileChooser(WebView v,android.webkit.ValueCallback<Uri[]> cb,FileChooserParams p){if(fileChooserCallback!=null)fileChooserCallback.onReceiveValue(null);fileChooserCallback=cb;Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(Intent.createChooser(i,"选择要保存的文件"),2025);return true;}
