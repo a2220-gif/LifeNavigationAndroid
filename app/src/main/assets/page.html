@@ -26,7 +26,7 @@ form button,#exportBtn{border:0;border-radius:13px;padding:13px 16px;background:
 tbody{display:grid;grid-template-columns:1fr;gap:10px}tbody tr{display:block;position:relative;overflow:hidden;min-width:0;background:linear-gradient(145deg,#1a2b46,#142239);border:1px solid #2b4162;border-radius:15px;padding:13px;transition:border-color .18s,transform .18s}
 tbody tr:hover{border-color:#5b8fe5;transform:translateY(-1px)}td{display:block;position:relative;isolation:isolate;padding:0;border:0;overflow-wrap:anywhere}td:before{content:"";position:absolute;inset:-13px;background:linear-gradient(90deg,rgba(8,14,25,.94),rgba(8,14,25,.70) 62%,rgba(8,14,25,.48));z-index:-1;pointer-events:none}
 .site-title{display:block;color:#edf4ff!important;font-weight:700;font-size:1rem;margin-bottom:5px}.site-url{display:block;color:#91a8cc!important;font-size:.78rem;overflow-wrap:anywhere;margin-bottom:10px}
-.site-live-frame{display:block;width:100%;height:300px;margin:10px 0 12px;border:1px solid #3b5275;border-radius:10px;background:#fff;}
+.site-live-frame{display:block;width:100%;height:300px;margin:10px 0 12px;border:0;border-radius:10px;background:transparent!important;color-scheme:normal}.site-live-frame.frame-unavailable,.site-live-frame.frame-empty{opacity:0!important;background:transparent!important;border:0!important;pointer-events:none}
 .site-actions{display:flex;gap:8px;flex-wrap:wrap}.site-actions button,.site-actions a{display:inline-flex;align-items:center;justify-content:center;border:1px solid #3b5275;border-radius:10px;padding:8px 11px;background:#203553;color:#dce9ff;text-decoration:none;font-size:.82rem;font-weight:650}
 .site-actions .favorite{color:var(--gold)}.site-actions .delBtn{background:#402332;border-color:#744050;color:#ffb5c0}
 .badge{display:inline-block;background:#354968;color:#c6d8f6;font-size:.7rem;padding:3px 8px;border-radius:20px;margin-left:7px}.badge.adult{background:#542b42;color:#ffb9d2}
@@ -112,7 +112,7 @@ nav button.active,.filterBtn.active,form button,#exportBtn,#warehouseSection but
   border-color:rgba(255,255,255,.32)!important
 }
 .file-item{background:rgba(12,22,39,.16)!important;border-color:rgba(255,255,255,.22)!important;backdrop-filter:blur(2px)}
-.site-live-frame{background:rgba(255,255,255,.92)}
+.site-live-frame{background:transparent!important;border:0!important}
 .site-title,.site-url{ text-shadow:0 1px 4px rgba(0,0,0,.82)!important }
 #bgFeedback button{background:rgba(10,18,32,.24)!important;backdrop-filter:blur(3px)}
 [data-theme="light"] body{background:transparent!important}
@@ -269,7 +269,7 @@ function siteCard([name,url,type]){
   const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
   const badge=document.createElement('span');badge.className='badge'+(type==='adult'?' adult':'');badge.textContent=type==='adult'?'COS写真 18+':'COS写真';title.appendChild(badge);
   const link=document.createElement('a');link.className='site-url';link.href=url;link.target='_blank';link.rel='noopener';link.textContent=url;
-  const live=document.createElement('iframe');live.className='site-live-frame';live.title=name+' 实时网页';live.loading='lazy';live.referrerPolicy='no-referrer';live.src=url;
+  const live=document.createElement('iframe');live.className='site-live-frame';live.title=name+' 实时网页';live.loading='lazy';live.referrerPolicy='no-referrer';live.setAttribute('allowtransparency','true');live.style.background='transparent';live.addEventListener('error',()=>live.classList.add('frame-unavailable'));live.addEventListener('load',()=>{try{const doc=live.contentDocument;if(!doc||!doc.body||(!doc.body.innerText.trim()&&!doc.images.length&&!doc.querySelector('video,canvas,svg,iframe'))){live.classList.add('frame-empty');}}catch(_){/* 跨域页面受浏览器隔离，保持透明底色；无法从父页读取其拒绝嵌入状态 */}});live.src=url;
   const actions=document.createElement('div');actions.className='site-actions';
   const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='打开网站';
   actions.append(open);
