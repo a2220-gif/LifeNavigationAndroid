@@ -160,7 +160,7 @@ async function renderPage(pageUrl) {
       'for(const e of document.images){add(e.currentSrc);add(e.src);}',
       'for(const e of document.querySelectorAll("source"))add(e.src);',
       'for(const e of document.querySelectorAll("video"))add(e.poster);',
-      'for(const e of Array.from(document.querySelectorAll("*")).slice(0,8000)){const b=getComputedStyle(e).backgroundImage;if(b&&b!=="none")for(const m of b.matchAll(/url\\(["\\\\"]?(.*?)["\\\\"]?\\)/g))add(m[1]);}',
+      'for(const e of Array.from(document.querySelectorAll("*")).slice(0,8000)){const b=getComputedStyle(e).backgroundImage;if(b&&b!=="none")for(const m of b.matchAll(/url\\(["]?([^")]+)["]?\\)/g))add(m[1]);}',
       'for(const e of performance.getEntriesByType("resource"))if(/\\.(jpe?g|png|webp|gif|avif)(?:[?#]|$)/i.test(e.name))add(e.name);',
       'return {html:document.documentElement?document.documentElement.outerHTML:"",urls:Array.from(urls)};',
       '})()'
