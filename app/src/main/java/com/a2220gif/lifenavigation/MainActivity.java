@@ -205,9 +205,9 @@ public class MainActivity extends Activity {
      int status=c.getResponseCode();String type=(c.getContentType()==null?"":c.getContentType().split(";")[0]).toLowerCase();
      if(status<200||status>=300||!type.startsWith("image/")){backgroundLog("image-http-error","status="+status+" type="+type+" url="+imageUrl);return;}
      InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
-     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length==0)return;
+     while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length==0)return;
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
-     if(data.length<16){backgroundLog("image-invalid","too-small url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<360||bounds.outHeight<480||bounds.outHeight<=bounds.outWidth*1.05){backgroundLog("image-orientation-reject","size="+bounds.outWidth+"x"+bounds.outHeight+" url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}
+     if(data.length<16){backgroundLog("image-invalid","too-small url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<1||bounds.outHeight<1||bounds.outHeight<=bounds.outWidth){backgroundLog("image-orientation-reject","size="+bounds.outWidth+"x"+bounds.outHeight+" url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}
      boolean face=hasPersonFace(data),body=hasPersonBody(data);backgroundLog("ai-result","face="+face+" body="+body+" url="+imageUrl);if(!face&&!body){backgroundLog("ai-reject","url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}
      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
      File dir=backgroundCacheDir();if(!dir.exists()&&!dir.mkdirs())return;
@@ -224,10 +224,10 @@ public class MainActivity extends Activity {
      java.util.Arrays.sort(files,(x,y)->Long.compare(y.lastModified(),x.lastModified()));
      android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
      JSONArray out=new JSONArray();int count=0;
-     for(File file:files){if(!file.isFile()||file.length()>5*1024*1024||count>=60)continue;
+     for(File file:files){if(!file.isFile()||file.length()>20*1024*1024||count>=60)continue;
       String name=file.getName().toLowerCase();String mime=name.endsWith(".png")?"image/png":name.endsWith(".webp")?"image/webp":name.endsWith(".gif")?"image/gif":name.endsWith(".avif")?"image/avif":"image/jpeg";
       String siteUrl="asian-photo-cache";for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(file.getName().equals(String.valueOf(entry.getValue()))){siteUrl=entry.getKey();break;}
-      try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)break;bytes.write(buf,0,n);}byte[] cachedData=bytes.toByteArray();if(cachedData.length==0||!hasPersonFaceOrBody(cachedData))continue;
+      try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024)break;bytes.write(buf,0,n);}byte[] cachedData=bytes.toByteArray();if(cachedData.length==0||!hasPersonFaceOrBody(cachedData))continue;
        JSONObject item=new JSONObject();item.put("source","data:"+mime+";base64,"+Base64.encodeToString(cachedData,Base64.NO_WRAP));item.put("siteUrl",siteUrl);out.put(item);count++;
       }catch(Exception ignored){}
      }
@@ -239,9 +239,9 @@ public class MainActivity extends Activity {
      android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
      String cachedName=prefs.getString(pageUrl,null);if(cachedName==null)return "";
      File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File file=new File(new File(base,"图片缓存"),cachedName);
-     if(!file.isFile()||file.length()>5*1024*1024)return "";
+     if(!file.isFile()||file.length()>20*1024*1024)return "";
      String lower=cachedName.toLowerCase();String mime=lower.endsWith(".png")?"image/png":lower.endsWith(".webp")?"image/webp":lower.endsWith(".gif")?"image/gif":lower.endsWith(".avif")?"image/avif":"image/jpeg";
-     try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)return "";bytes.write(buf,0,n);}return "data:"+mime+";base64,"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);}
+     try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024)return "";bytes.write(buf,0,n);}return "data:"+mime+";base64,"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);}
     }catch(Exception ignored){return "";}
    }
    @JavascriptInterface public void deleteCachedBackgroundImage(String imageUrl,String pageUrl){
@@ -260,7 +260,7 @@ public class MainActivity extends Activity {
      c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(9000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(true);
      c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");c.setRequestProperty("Accept","image/*");if(pageUrl!=null&&pageUrl.startsWith("http"))c.setRequestProperty("Referer",pageUrl);
      int status=c.getResponseCode();String type=(c.getContentType()==null?"":c.getContentType().split(";")[0]).toLowerCase();if(status<200||status>=300||!type.startsWith("image/"))return;
-     try(InputStream in=c.getInputStream()){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)return;bytes.write(buf,0,n);}byte[] digest=MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray());StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));File[] cached=dir.listFiles();if(cached!=null)for(File f:cached)if(f.getName().startsWith(hash.toString()+"."))f.delete();}
+     try(InputStream in=c.getInputStream()){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024)return;bytes.write(buf,0,n);}byte[] digest=MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray());StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));File[] cached=dir.listFiles();if(cached!=null)for(File f:cached)if(f.getName().startsWith(hash.toString()+"."))f.delete();}
     }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}});
    }
    @JavascriptInterface public void exportImageCache(){
