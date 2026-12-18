@@ -2,6 +2,9 @@ name: Build Windows Portable
 on:
   push:
     branches: [main]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/windows.yml'
   workflow_dispatch:
 jobs:
   build:
@@ -26,4 +29,3 @@ jobs:
           path: desktop/dist/*.exe
           if-no-files-found: error
           retention-days: 30
-# Includes local background rotation and source attribution.

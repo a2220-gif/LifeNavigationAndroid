@@ -291,7 +291,7 @@ nav button.active{background:rgba(45,92,160,.30)!important;box-shadow:none!impor
 </head>
 <body data-theme="dark">
 <div id="dynamicBackground" aria-hidden="true"></div>
-<div id="backgroundRating" aria-label="背景图片偏好"><button id="backgroundLike" type="button" title="喜欢这张背景图" aria-label="喜欢">❤️</button><button id="backgroundDislike" type="button" title="不喜欢这张背景图" aria-label="不喜欢">💔</button><button id="bgLogs" type="button" title="导出背景抓取日志" aria-label="日志">日志</button></div>
+<div id="backgroundRating" aria-label="背景图片偏好"><button id="backgroundLike" type="button" title="喜欢这张背景图" aria-label="喜欢">❤️</button><button id="backgroundDislike" type="button" title="不喜欢这张背景图" aria-label="不喜欢">💔</button></div>
 <header>
   <h1>生活导航</h1>
   <div class="header-actions">
@@ -324,6 +324,7 @@ nav button.active{background:rgba(45,92,160,.30)!important;box-shadow:none!impor
 <main>
   <!-- 列表卡片 -->
   <div id="listBox" class="card">
+    <input id="searchInput" type="search" placeholder="搜索写真网站名称或网址…">
     <!-- 私房写真 -->
     <div id="photosSection" style="display:none;">
       <!-- 过滤按钮组 -->
@@ -772,6 +773,7 @@ function deleteRow(name){
 
 /* ===================== 给过滤按钮绑定点击事件 ===================== */
 document.getElementById('themeToggle').addEventListener('click',toggleTheme);
+document.getElementById('searchInput').addEventListener('input',renderCurrent);
 document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
 document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
 
@@ -813,7 +815,6 @@ document.getElementById('btnNormal').addEventListener('click',()=>showView('norm
  return /(?:asian|asia|chinese|japanese|korean|taiwan(?:ese)?|vietnam(?:ese)?|thai|philippin|indonesian|malaysian|singaporean|hong.?kong|xiuren|buondua|jkf|jvid|aimeizz|cute.?asians|girlph|nekocosplay|mitaku|cosplay|cosplayer|gravure|cosers|coswives|cosluna|cosplayscan|everia|shypetal|pixibb|foamgirl|misskon|kaizty|taotu|xiurenlu|asianpink)/i.test(text);
  }
 if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
- const logsBtn=document.getElementById('bgLogs');if(logsBtn)logsBtn.addEventListener('click',()=>{if(window.AndroidBridge?.exportBackgroundLogs)AndroidBridge.exportBackgroundLogs();else alert('当前版本不支持导出日志');});
  if(dislikeBtn)dislikeBtn.addEventListener('click',()=>{
   if(!currentImageKey)return;
   const source=currentImageSource,site=currentSite;

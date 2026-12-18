@@ -1,1 +1,0 @@
-This file triggers the Windows packaging workflow when local background assets or packaging settings change.
