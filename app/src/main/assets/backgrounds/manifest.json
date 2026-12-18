@@ -22,5 +22,89 @@
     "credit": "Own work",
     "width": 1093,
     "height": 976
+  },
+  {
+    "file": "2da8f29e8ce2312ec634b37ecd9c168e40d249837ddd4ee90405d61c60dbdf9b.jpg",
+    "sha256": "2da8f29e8ce2312ec634b37ecd9c168e40d249837ddd4ee90405d61c60dbdf9b",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Anakin_Skywalker_costume_Retouched.jpg",
+    "sourceFile": "File:Anakin Skywalker costume Retouched.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "artist": "popculturegeek.com from Los Angeles, CA, USA",
+    "credit": "Anakin Skywalker costume (great resemblance)",
+    "width": 1249,
+    "height": 1972
+  },
+  {
+    "file": "658ec0c2f28f6ff3968ab975a303ced4390d0bff98b8a718a7a2c1e1833b6fb2.jpg",
+    "sha256": "658ec0c2f28f6ff3968ab975a303ced4390d0bff98b8a718a7a2c1e1833b6fb2",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Vaslav_nijinsky_in_siamese_dance_costume_photography_eugene_druet.jpg",
+    "sourceFile": "File:Vaslav nijinsky in siamese dance costume photography eugene druet.jpg",
+    "license": "Public domain",
+    "licenseUrl": "",
+    "artist": "Eugène Druet",
+    "credit": "http://www.artnet.de/Artists/LotDetailPage.aspx?lot_id=CBC10EB8F9E2ADBDF008FAEBECA6E2CD",
+    "width": 310,
+    "height": 480
+  },
+  {
+    "file": "d09384deb60ccd7213185961b3ab6f8e4cb75d19fa61b80d559e9bf1c06fa58e.jpg",
+    "sha256": "d09384deb60ccd7213185961b3ab6f8e4cb75d19fa61b80d559e9bf1c06fa58e",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Costume_tailleur_par_Redfern_1904_2.jpg",
+    "sourceFile": "File:Costume tailleur par Redfern 1904 2.jpg",
+    "license": "Public domain",
+    "licenseUrl": "",
+    "artist": "Léopold-Émile Reutlinger",
+    "credit": "This file comes from Gallica Digital Library and is available under the digital ID ark:/12148/bpt6k5726180g/f18.",
+    "width": 1268,
+    "height": 2168
+  },
+  {
+    "file": "0428ab6776347fb942e2f56e61b414a2c0c8441a7586316d0d0ea8f0543bb7a2.jpg",
+    "sha256": "0428ab6776347fb942e2f56e61b414a2c0c8441a7586316d0d0ea8f0543bb7a2",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Costume_from_Peru_(14165318017).jpg",
+    "sourceFile": "File:Costume from Peru (14165318017).jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "artist": "Frank Kovalchek from Anchorage, Alaska, USA",
+    "credit": "Costume from Peru",
+    "width": 380,
+    "height": 640
+  },
+  {
+    "file": "90cb89fbe6c62905d7ede2efb5b0bfe246e887286a7e86249d1a7a101b57f325.jpg",
+    "sha256": "90cb89fbe6c62905d7ede2efb5b0bfe246e887286a7e86249d1a7a101b57f325",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Cool_costume_(14165206570).jpg",
+    "sourceFile": "File:Cool costume (14165206570).jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "artist": "Frank Kovalchek from Anchorage, Alaska, USA",
+    "credit": "Cool costume",
+    "width": 389,
+    "height": 640
+  },
+  {
+    "file": "18f58fc5e96b52a5558bb5c1f20a32c3ad3a82396a5430770f898a35cc13dfad.jpg",
+    "sha256": "18f58fc5e96b52a5558bb5c1f20a32c3ad3a82396a5430770f898a35cc13dfad",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Historical_photography_of_Parsons_School_of_Design_art.jpg",
+    "sourceFile": "File:Historical photography of Parsons School of Design art.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "artist": "Parsons School of Design",
+    "credit": "https://digital.archives.newschool.edu/index.php/Detail/objects/PIC03002_b13_f08_01",
+    "width": 1015,
+    "height": 1568
+  },
+  {
+    "file": "4ccd9d6b8f5b6e6f34d35bf643217dfbd470d08495d74188f7f0f4334c979769.jpg",
+    "sha256": "4ccd9d6b8f5b6e6f34d35bf643217dfbd470d08495d74188f7f0f4334c979769",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Joseph_Schwarz_(1880-1926)_in_the_costume_of_a_knight.jpg",
+    "sourceFile": "File:Joseph Schwarz (1880-1926) in the costume of a knight.jpg",
+    "license": "Public domain",
+    "licenseUrl": "",
+    "artist": "Becker &amp; Maass",
+    "credit": "https://objekte.jmberlin.de/object/jmb-obj-578201",
+    "width": 600,
+    "height": 800
   }
 ]
