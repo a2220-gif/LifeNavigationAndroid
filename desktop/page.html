@@ -65,7 +65,7 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
 .card{background:rgba(17,28,48,.68)!important;backdrop-filter:blur(5px)}
 tbody tr{background:rgba(22,36,59,.62)!important;backdrop-filter:blur(4px)}
 #bgFeedback{position:fixed;z-index:50;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:28px;pointer-events:none}
-#bgFeedback button{pointer-events:auto;width:54px;height:48px;border:1px solid #ffffff55;border-radius:24px;background:rgba(12,20,35,.82);backdrop-filter:blur(12px);font-size:26px;box-shadow:0 5px 20px #0006}
+#bgFeedback button{pointer-events:auto;min-width:54px;height:48px;padding:0 14px;border:1px solid #ffffff55;border-radius:24px;background:rgba(12,20,35,.82);backdrop-filter:blur(12px);font-size:24px;box-shadow:0 5px 20px #0006}#bgFeedback #bgNext{font-size:14px;font-weight:700;color:#fff}
 #bgFeedback button:active{transform:scale(.94)}
 [data-theme="light"] #globalBackground:after{background:rgba(245,248,255,.48)}
 [data-theme="light"] .card{background:rgba(255,255,255,.72)!important}
@@ -211,7 +211,8 @@ nav button.active,.filterBtn.active,form button,#exportBtn,#warehouseSection but
     <div id="warehouseList"><div class="file-empty">还没有保存文件，点击“添加文件”开始。</div></div>
   </section>
 </main>
-<div id="bgFeedback"><button id="bgLike" type="button" aria-label="喜欢这张背景">❤️</button><button id="bgDislike" type="button" aria-label="不喜欢这张背景">💔</button></div>
+<div id="bgFeedback"><button id="bgLike" type="button" aria-label="喜欢这张背景">❤️</button><button id="bgNext" type="button" aria-label="切换背景">换图</button><button id="bgDislike" type="button" aria-label="不喜欢这张背景">💔</button></div><div id="bgSwitchStatus" role="status"></div>
+<style id="bg-double-click-fix">#bgFeedback{gap:16px!important}#bgSwitchStatus{position:fixed;z-index:60;left:50%;bottom:calc(72px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 14px;border-radius:18px;background:rgba(8,15,28,.82);color:#fff;font-size:13px;opacity:0;pointer-events:none;transition:opacity .15s}#bgSwitchStatus.show{opacity:1}</style>
 <script>
 /* ===================== 数据 ===================== */
 const defaultData=[
@@ -305,7 +306,7 @@ function bgSimilarity(a,b){const aa=new Set(bgTokens(a)),bb=new Set(bgTokens(b))
 function bgRejected(u){return bgDislikeProfiles.some(x=>bgSimilarity(u,x)>.28);}
 function bgPreferred(u){return bgLikeProfiles.some(x=>bgSimilarity(u,x)>.18);}
 function setGlobalBackground(item,add=true){if(!item||!item.source)return;bgCurrentUrl=item.sourceUrl||item.siteUrl||'';document.getElementById('globalBackgroundImage').src=item.source;if(add&&!bgItems.some(x=>x.source===item.source&&x.sourceUrl===item.sourceUrl))bgItems.push(item);bgIndex=bgItems.indexOf(item);}
-function nextGlobalBackground(){if(bgItems.length<2)return;for(let n=1;n<=bgItems.length;n++){const i=(bgIndex+n)%bgItems.length,u=bgItems[i].sourceUrl||bgItems[i].siteUrl||'';if(!bgRejected(u)){bgIndex=i;bgCurrentUrl=u;document.getElementById('globalBackgroundImage').src=bgItems[i].source;return;}}}
+function nextGlobalBackground(){const status=document.getElementById('bgSwitchStatus');const eligible=bgItems.filter(x=>x&&x.source&&!bgRejected(x.sourceUrl||x.siteUrl||''));if(eligible.length<2){if(status){status.textContent=eligible.length?'目前只有一张可用背景，暂时无法切换':'暂无可用背景图片';status.classList.add('show');}return false;}for(let n=1;n<=bgItems.length;n++){const i=(bgIndex+n)%bgItems.length,u=bgItems[i]&&(bgItems[i].sourceUrl||bgItems[i].siteUrl)||'';if(bgItems[i]&&bgItems[i].source&&!bgRejected(u)){bgIndex=i;bgCurrentUrl=u;document.getElementById('globalBackgroundImage').src=bgItems[i].source;if(status){status.textContent='背景已切换';status.classList.add('show');setTimeout(()=>status.classList.remove('show'),1200);}return true;}}if(status){status.textContent='没有其他符合条件的背景';status.classList.add('show');}return false;}
 document.addEventListener('dblclick',e=>{if(!e.target.closest('button,a,input,textarea,select'))nextGlobalBackground();});
 let bgLastTap=0,bgLastTapX=0,bgLastTapY=0;
 document.addEventListener('touchend',e=>{
