@@ -47,6 +47,11 @@ public class MainActivity extends Activity {
  private byte[] pendingDownloadBytes;
  private String pendingDownloadName,pendingDownloadMime;
  private final ExecutorService backgroundExecutor=Executors.newFixedThreadPool(4);
+ private File backgroundCacheDir(){
+  File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);
+  if(base==null)base=getFilesDir();
+  return new File(base,"图片缓存");
+ }
 
 
  // 本地视觉AI门禁：使用随应用打包的 ML Kit 人脸检测模型，不上传图片。
@@ -70,7 +75,7 @@ public class MainActivity extends Activity {
    double imageArea=(double)bitmap.getWidth()*bitmap.getHeight();
    for(Face face:faces){android.graphics.Rect b=face.getBoundingBox();
     double area=(double)Math.max(0,b.width())*Math.max(0,b.height());
-    if(area/imageArea>=0.008&&b.width()>=36&&b.height()>=36)return true;
+    if(area/imageArea>=0.004&&b.width()>=28&&b.height()>=28)return true;
    }
   }catch(Exception ignored){}finally{if(detector!=null)detector.close();if(bitmap!=null)bitmap.recycle();}
   return false;
@@ -134,7 +139,7 @@ public class MainActivity extends Activity {
   });
  }
  @Override protected void onCreate(Bundle state){
-  super.onCreate(state);webView=new WebView(this);setContentView(webView);WebSettings s=webView.getSettings();
+  super.onCreate(state);backgroundCacheDir().mkdirs();webView=new WebView(this);setContentView(webView);WebSettings s=webView.getSettings();
   s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setDatabaseEnabled(true);s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(true);s.setLoadsImagesAutomatically(true);s.setLoadWithOverviewMode(true);s.setUseWideViewPort(true);
   webView.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();String scheme=u.getScheme();if("http".equals(scheme)||"https".equals(scheme)){v.loadUrl(u.toString());return true;}return false;}});
   webView.addJavascriptInterface(new Object(){
@@ -150,7 +155,7 @@ public class MainActivity extends Activity {
      while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length<16)return;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<450||bounds.outHeight<700||bounds.outHeight<=bounds.outWidth*1.12)return;if(!hasPersonFace(data))return;
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
-     File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File dir=new File(base,"图片缓存");if(!dir.exists()&&!dir.mkdirs())return;
+     File dir=backgroundCacheDir();if(!dir.exists()&&!dir.mkdirs())return;
      String key=hash.toString();File[] existing=dir.listFiles();String cachedName=key+ext;
      if(existing!=null)for(File f:existing)if(f.getName().startsWith(key+".")){cachedName=f.getName();break;}
      File out=new File(dir,cachedName);if(!out.exists())try(FileOutputStream stream=new FileOutputStream(out)){stream.write(data);}
@@ -164,7 +169,7 @@ public class MainActivity extends Activity {
      java.util.Arrays.sort(files,(x,y)->Long.compare(y.lastModified(),x.lastModified()));
      android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
      JSONArray out=new JSONArray();int count=0;
-     for(File file:files){if(!file.isFile()||file.length()>5*1024*1024||count>=8)continue;
+     for(File file:files){if(!file.isFile()||file.length()>5*1024*1024||count>=60)continue;
       String name=file.getName().toLowerCase();String mime=name.endsWith(".png")?"image/png":name.endsWith(".webp")?"image/webp":name.endsWith(".gif")?"image/gif":name.endsWith(".avif")?"image/avif":"image/jpeg";
       String siteUrl="asian-photo-cache";for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(file.getName().equals(String.valueOf(entry.getValue()))){siteUrl=entry.getKey();break;}
       try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)break;bytes.write(buf,0,n);}byte[] cachedData=bytes.toByteArray();if(cachedData.length==0||!hasPersonFace(cachedData))continue;
