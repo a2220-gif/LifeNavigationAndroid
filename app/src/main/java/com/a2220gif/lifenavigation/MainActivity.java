@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
  private final ExecutorService backgroundExecutor=Executors.newFixedThreadPool(4);
  private final ExecutorService crawlerExecutor=Executors.newSingleThreadExecutor();
  private final Set<String> activeCrawlerRequests=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ private final Set<String> activeImageDownloads=java.util.concurrent.ConcurrentHashMap.newKeySet();
  private File backgroundCacheDir(){
   File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);
   if(base==null)base=getFilesDir();
@@ -305,6 +306,27 @@ public class MainActivity extends Activity {
    return result[0];
   }
  }
+ // 先用 HTTP Range 读取图片文件头，尽可能在完整下载前判断方向；Range 不可用或文件头不足时继续正常下载，避免误杀。
+ private int[] probeImageDimensions(String imageUrl,String pageUrl){
+  HttpURLConnection probe=null;
+  try{
+   URL u=new URL(imageUrl);if(!"https".equalsIgnoreCase(u.getProtocol())&&!"http".equalsIgnoreCase(u.getProtocol()))return null;
+   probe=(HttpURLConnection)u.openConnection();probe.setConnectTimeout(4000);probe.setReadTimeout(5000);probe.setInstanceFollowRedirects(true);
+   probe.setRequestProperty("Range","bytes=0-131071");probe.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");
+   probe.setRequestProperty("Accept","image/*");if(pageUrl!=null&&pageUrl.startsWith("http"))probe.setRequestProperty("Referer",pageUrl);
+   int status=probe.getResponseCode();String type=probe.getContentType()==null?"":probe.getContentType().toLowerCase();
+   if(status<200||status>=300||!type.startsWith("image/"))return null;
+   try(InputStream in=probe.getInputStream()){
+    java.io.ByteArrayOutputStream head=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
+    while((n=in.read(buf))!=-1){int take=Math.min(n,131072-head.size());if(take>0)head.write(buf,0,take);if(head.size()>=131072)break;}
+    byte[] header=head.toByteArray();if(header.length<16)return null;
+    BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(header,0,header.length,bounds);
+    if(bounds.outWidth>0&&bounds.outHeight>0)return new int[]{bounds.outWidth,bounds.outHeight};
+   }
+  }catch(Exception e){backgroundLog("image-preflight-unavailable","url="+imageUrl+" error="+e.getClass().getSimpleName());}
+  finally{if(probe!=null)probe.disconnect();}
+  return null;
+ }
  private void fetchImages(String pageUrl,String requestId){
   String requestKey=pageUrl==null?"":pageUrl.trim().replaceAll("#.*$","");
   if(requestKey.isEmpty())return;
@@ -356,7 +378,7 @@ public class MainActivity extends Activity {
   webView.addJavascriptInterface(new Object(){
    @JavascriptInterface public void saveFile(String name,String mime,String base64){try{pendingDownloadName=name;pendingDownloadMime=mime;pendingDownloadBytes=Base64.decode(base64,Base64.DEFAULT);runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(pendingDownloadMime==null||pendingDownloadMime.isEmpty()?"application/octet-stream":pendingDownloadMime);i.putExtra(Intent.EXTRA_TITLE,pendingDownloadName);startActivityForResult(i,2026);});}catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(MainActivity.this,"准备下载失败",android.widget.Toast.LENGTH_SHORT).show());}}
    @JavascriptInterface public void cacheBackgroundImage(String imageUrl,String pageUrl){
-    backgroundExecutor.execute(()->{HttpURLConnection c=null;boolean cachedOk=false;String stage="download-start";backgroundLog("image-download-start","image="+imageUrl+" page="+pageUrl);try{
+    backgroundExecutor.execute(()->{HttpURLConnection c=null;boolean cachedOk=false;boolean registered=activeImageDownloads.add(imageUrl);if(!registered){backgroundLog("image-duplicate-skip","url="+imageUrl);runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});return;}String stage="download-start";backgroundLog("image-download-start","image="+imageUrl+" page="+pageUrl);try{android.content.SharedPreferences urlCache=getSharedPreferences("image_cache_index",MODE_PRIVATE);String priorName=urlCache.getString("image:"+imageUrl,null);if(priorName!=null){File priorFile=new File(backgroundCacheDir(),priorName);if(priorFile.isFile()){urlCache.edit().putString(pageUrl,priorName).apply();cachedOk=true;backgroundLog("image-url-cache-hit","file="+priorName+" url="+imageUrl);runOnUiThread(()->{if(webView!=null){String cached=getCachedSiteThumbnail(pageUrl);webView.evaluateJavascript("window.__siteThumbCached("+JSONObject.quote(pageUrl)+","+JSONObject.quote(cached)+");window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",true);",null);}});return;}}int[] preflight=probeImageDimensions(imageUrl,pageUrl);if(preflight!=null&&preflight[1]<=preflight[0]){backgroundLog("image-preflight-orientation-reject","size="+preflight[0]+"x"+preflight[1]+" url="+imageUrl);return;}
      URL u=new URL(imageUrl);if(!"https".equalsIgnoreCase(u.getProtocol())&&!"http".equalsIgnoreCase(u.getProtocol()))return;
      c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(9000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(true);
      c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");c.setRequestProperty("Accept","image/*");if(pageUrl!=null&&pageUrl.startsWith("http"))c.setRequestProperty("Referer",pageUrl);
@@ -372,8 +394,8 @@ public class MainActivity extends Activity {
      String key=hash.toString();File[] existing=dir.listFiles();String cachedName=key+ext;
      if(existing!=null)for(File f:existing)if(f.getName().startsWith(key+".")){cachedName=f.getName();break;}
      File out=new File(dir,cachedName);if(!out.exists())try(FileOutputStream stream=new FileOutputStream(out)){stream.write(data);}
-     cachedOk=true;backgroundLog("image-cache-success","file="+cachedName+" bytes="+data.length+" page="+pageUrl);getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString(pageUrl,cachedName).apply();runOnUiThread(()->{if(webView!=null){String cached=getCachedSiteThumbnail(pageUrl);webView.evaluateJavascript("window.__siteThumbCached("+JSONObject.quote(pageUrl)+","+JSONObject.quote(cached)+");window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",true);",null);}});
-    }catch(Exception e){backgroundLog("image-download-error","url="+imageUrl+" error="+e.getClass().getSimpleName()+":"+e.getMessage());}finally{if(c!=null)c.disconnect();if(!cachedOk)runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});}});
+     cachedOk=true;backgroundLog("image-cache-success","file="+cachedName+" bytes="+data.length+" page="+pageUrl);getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString(pageUrl,cachedName).putString("image:"+imageUrl,cachedName).apply();runOnUiThread(()->{if(webView!=null){String cached=getCachedSiteThumbnail(pageUrl);webView.evaluateJavascript("window.__siteThumbCached("+JSONObject.quote(pageUrl)+","+JSONObject.quote(cached)+");window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",true);",null);}});
+    }catch(Exception e){backgroundLog("image-download-error","url="+imageUrl+" error="+e.getClass().getSimpleName()+":"+e.getMessage());}finally{if(c!=null)c.disconnect();activeImageDownloads.remove(imageUrl);if(!cachedOk)runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});}});
    }
    @JavascriptInterface public String getCachedBackgroundImages(){
     // 启动阶段只读取少量已筛选缓存；不在启动时重复运行耗时的人脸/姿态模型。
