@@ -272,15 +272,16 @@ public class MainActivity extends Activity {
    runOnUiThread(()->{
     if(crawlerWebView==null){latch.countDown();return;}
     try{
+     crawlerWebView.setVisibility(View.VISIBLE);
      crawlerWebView.stopLoading();
      crawlerWebView.setWebViewClient(new WebViewClient(){
       @Override public void onPageFinished(WebView view,String url){
        super.onPageFinished(view,url);
        
-       view.evaluateJavascript("(function(){var n=0;function step(){var h=Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);window.scrollTo(0,Math.min(h,(n+1)*Math.max(500,window.innerHeight*0.85)));n++;if(n<5)setTimeout(step,420);else setTimeout(function(){window.scrollTo(0,0);},250);}step();})()",null);
+       view.evaluateJavascript("(function(){var n=0;function step(){var h=Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);window.scrollTo(0,Math.min(h,(n+1)*Math.max(500,window.innerHeight*0.85)));n++;if(n<4)setTimeout(step,300);else setTimeout(function(){window.scrollTo(0,0);},180);}step();})()",null);
        mainHandler.postDelayed(()->{
         try{
-         view.evaluateJavascript("(function(){var u=new Set();function add(x){if(x&&typeof x==='string'&&/^https?:/i.test(x))u.add(x);}try{document.querySelectorAll('img').forEach(e=>{add(e.currentSrc);add(e.src);});document.querySelectorAll('source').forEach(e=>{add(e.src);});document.querySelectorAll('video').forEach(e=>{add(e.poster);});document.querySelectorAll('*').forEach(e=>{var b=getComputedStyle(e).backgroundImage;if(b&&b!=='none'){var m=b.matchAll(/url\\(['\\x22]?([^'\\x22)]+)['\\x22]?\\)/g);for(var x of m)add(x[1]);}});performance.getEntriesByType('resource').forEach(e=>{if(/\\.(jpe?g|png|webp|gif|avif)(?:[?#]|$)/i.test(e.name))add(e.name);});}catch(e){}return JSON.stringify({html:document.documentElement?document.documentElement.outerHTML:'',urls:Array.from(u)});})()",value->{
+         view.evaluateJavascript("(function(){var u=new Set();function add(x){if(x&&typeof x==='string'&&/^https?:/i.test(x))u.add(x);}try{document.querySelectorAll('img').forEach(e=>{add(e.currentSrc);add(e.src);});document.querySelectorAll('source').forEach(e=>{add(e.src);});document.querySelectorAll('video').forEach(e=>{add(e.poster);});document.querySelectorAll('[style*="background"],[class*="bg"],[id*="bg"],[class*="photo"],[class*="gallery"],[class*="image"]').forEach((e,i)=>{if(i>=500)return;var b=getComputedStyle(e).backgroundImage;if(b&&b!=='none'){var m=b.matchAll(/url\\(['\\x22]?([^'\\x22)]+)['\\x22]?\\)/g);for(var x of m)add(x[1]);}});performance.getEntriesByType('resource').forEach(e=>{if(/\\.(jpe?g|png|webp|gif|avif)(?:[?#]|$)/i.test(e.name))add(e.name);});}catch(e){}return JSON.stringify({html:document.documentElement?document.documentElement.outerHTML:'',urls:Array.from(u)});})()",value->{
           try{
            Object decoded=new org.json.JSONTokener(value).nextValue();
            if(decoded instanceof String){
@@ -295,7 +296,7 @@ public class MainActivity extends Activity {
           latch.countDown();
          });
         }catch(Exception e){latch.countDown();}
-       },2900);
+       },1900);
       }
      });
      crawlerWebView.loadUrl(pageUrl);
@@ -303,6 +304,7 @@ public class MainActivity extends Activity {
    });
    try{if(!latch.await(12,TimeUnit.SECONDS))backgroundLog("ai-crawler-render-timeout","url="+pageUrl);}
    catch(InterruptedException e){Thread.currentThread().interrupt();}
+   finally{runOnUiThread(()->{if(crawlerWebView!=null)crawlerWebView.setVisibility(View.GONE);});}
    return result[0];
   }
  }
@@ -336,6 +338,7 @@ public class MainActivity extends Activity {
    return;
   }
   crawlerExecutor.execute(()->{
+   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
    JSONArray images=new JSONArray();
    long started=System.currentTimeMillis();
    try{
@@ -372,7 +375,7 @@ public class MainActivity extends Activity {
   });
  }
  @Override protected void onCreate(Bundle state){
-  super.onCreate(state);backgroundCacheDir().mkdirs();new File(backgroundCacheDir(),"未通过识别").mkdirs();webView=new WebView(this);setContentView(webView);crawlerWebView=new WebView(this);crawlerWebView.setAlpha(0f);crawlerWebView.setClickable(false);crawlerWebView.setFocusable(false);addContentView(crawlerWebView,new ViewGroup.LayoutParams(getResources().getDisplayMetrics().widthPixels,getResources().getDisplayMetrics().heightPixels));WebSettings cs=crawlerWebView.getSettings();cs.setJavaScriptEnabled(true);cs.setDomStorageEnabled(true);cs.setDatabaseEnabled(true);cs.setLoadsImagesAutomatically(true);cs.setBlockNetworkImage(false);cs.setUserAgentString("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(crawlerWebView,true);WebSettings s=webView.getSettings();
+  super.onCreate(state);backgroundCacheDir().mkdirs();new File(backgroundCacheDir(),"未通过识别").mkdirs();webView=new WebView(this);setContentView(webView);crawlerWebView=new WebView(this);crawlerWebView.setAlpha(0f);crawlerWebView.setVisibility(View.GONE);crawlerWebView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);crawlerWebView.setClickable(false);crawlerWebView.setFocusable(false);addContentView(crawlerWebView,new ViewGroup.LayoutParams(getResources().getDisplayMetrics().widthPixels,getResources().getDisplayMetrics().heightPixels));WebSettings cs=crawlerWebView.getSettings();cs.setJavaScriptEnabled(true);cs.setDomStorageEnabled(true);cs.setDatabaseEnabled(true);cs.setLoadsImagesAutomatically(true);cs.setBlockNetworkImage(false);cs.setUserAgentString("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(crawlerWebView,true);WebSettings s=webView.getSettings();
   s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setDatabaseEnabled(true);s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(true);s.setLoadsImagesAutomatically(true);s.setLoadWithOverviewMode(true);s.setUseWideViewPort(true);
   webView.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();String scheme=u.getScheme();if("http".equals(scheme)||"https".equals(scheme)){v.loadUrl(u.toString());return true;}return false;}});
   webView.addJavascriptInterface(new Object(){
