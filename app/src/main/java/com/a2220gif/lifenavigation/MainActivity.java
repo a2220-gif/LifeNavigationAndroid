@@ -35,6 +35,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Gravity;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Button;
 import android.webkit.CookieManager;
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -54,6 +59,9 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
  private WebView webView;
  private WebView crawlerWebView;
+ private WebView previewWebView;
+ private FrameLayout rootLayout,previewContainer;
+ private TextView previewTitle;
  private final Handler mainHandler=new Handler(Looper.getMainLooper());
  private final Object crawlerLock=new Object();
  private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
@@ -374,11 +382,29 @@ public class MainActivity extends Activity {
    }
   });
  }
+
+ private int dp(float value){return (int)(value*getResources().getDisplayMetrics().density+0.5f);}
+ private void setupAndroidPreview(){
+  previewContainer=new FrameLayout(this);previewContainer.setVisibility(View.GONE);previewContainer.setBackgroundColor(android.graphics.Color.rgb(9,15,29));
+  LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);previewContainer.addView(column,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));
+  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(14),dp(8),dp(14),dp(8));bar.setBackgroundColor(android.graphics.Color.rgb(17,28,48));
+  previewTitle=new TextView(this);previewTitle.setTextColor(android.graphics.Color.WHITE);previewTitle.setTextSize(16);previewTitle.setSingleLine(true);previewTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);bar.addView(previewTitle,new LinearLayout.LayoutParams(0,dp(44),1));
+  Button close=new Button(this);close.setText("关闭预览");close.setTextSize(13);close.setOnClickListener(v->closeAndroidPreview());bar.addView(close,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,dp(44)));
+  column.addView(bar,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+  previewWebView=new WebView(this);WebSettings ps=previewWebView.getSettings();ps.setJavaScriptEnabled(true);ps.setDomStorageEnabled(true);ps.setDatabaseEnabled(true);ps.setLoadsImagesAutomatically(true);ps.setLoadWithOverviewMode(true);ps.setUseWideViewPort(true);ps.setSupportMultipleWindows(false);
+  CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(previewWebView,true);
+  previewWebView.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){String scheme=r.getUrl().getScheme();if("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme))return false;openExternal(r.getUrl());return true;}});
+  column.addView(previewWebView,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1));
+  rootLayout.addView(previewContainer,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));
+ }
+ private void showAndroidPreview(String title,String url){if(url==null||(!url.startsWith("https://")&&!url.startsWith("http://")))return;previewTitle.setText(title==null||title.trim().isEmpty()?url:title);previewContainer.setVisibility(View.VISIBLE);previewContainer.bringToFront();previewWebView.stopLoading();previewWebView.loadUrl(url);}
+ private void closeAndroidPreview(){if(previewWebView!=null){previewWebView.stopLoading();previewWebView.loadUrl("about:blank");}if(previewContainer!=null)previewContainer.setVisibility(View.GONE);}
  @Override protected void onCreate(Bundle state){
-  super.onCreate(state);backgroundCacheDir().mkdirs();new File(backgroundCacheDir(),"未通过识别").mkdirs();webView=new WebView(this);setContentView(webView);crawlerWebView=new WebView(this);crawlerWebView.setAlpha(0f);crawlerWebView.setVisibility(View.GONE);crawlerWebView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);crawlerWebView.setClickable(false);crawlerWebView.setFocusable(false);addContentView(crawlerWebView,new ViewGroup.LayoutParams(getResources().getDisplayMetrics().widthPixels,getResources().getDisplayMetrics().heightPixels));WebSettings cs=crawlerWebView.getSettings();cs.setJavaScriptEnabled(true);cs.setDomStorageEnabled(true);cs.setDatabaseEnabled(true);cs.setLoadsImagesAutomatically(true);cs.setBlockNetworkImage(false);cs.setUserAgentString("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(crawlerWebView,true);WebSettings s=webView.getSettings();
+  super.onCreate(state);backgroundCacheDir().mkdirs();new File(backgroundCacheDir(),"未通过识别").mkdirs();webView=new WebView(this);rootLayout=new FrameLayout(this);rootLayout.addView(webView,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));setContentView(rootLayout);setupAndroidPreview();crawlerWebView=new WebView(this);crawlerWebView.setAlpha(0f);crawlerWebView.setVisibility(View.GONE);crawlerWebView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);crawlerWebView.setClickable(false);crawlerWebView.setFocusable(false);rootLayout.addView(crawlerWebView,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));WebSettings cs=crawlerWebView.getSettings();cs.setJavaScriptEnabled(true);cs.setDomStorageEnabled(true);cs.setDatabaseEnabled(true);cs.setLoadsImagesAutomatically(true);cs.setBlockNetworkImage(false);cs.setUserAgentString("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(crawlerWebView,true);WebSettings s=webView.getSettings();
   s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setDatabaseEnabled(true);s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(true);s.setLoadsImagesAutomatically(true);s.setLoadWithOverviewMode(true);s.setUseWideViewPort(true);
   webView.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();String scheme=u.getScheme();if("http".equals(scheme)||"https".equals(scheme)){v.loadUrl(u.toString());return true;}return false;}});
   webView.addJavascriptInterface(new Object(){
+   @JavascriptInterface public void openWebPreview(String title,String url){runOnUiThread(()->showAndroidPreview(title,url));}
    @JavascriptInterface public void saveFile(String name,String mime,String base64){try{pendingDownloadName=name;pendingDownloadMime=mime;pendingDownloadBytes=Base64.decode(base64,Base64.DEFAULT);runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(pendingDownloadMime==null||pendingDownloadMime.isEmpty()?"application/octet-stream":pendingDownloadMime);i.putExtra(Intent.EXTRA_TITLE,pendingDownloadName);startActivityForResult(i,2026);});}catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(MainActivity.this,"准备下载失败",android.widget.Toast.LENGTH_SHORT).show());}}
    @JavascriptInterface public void cacheBackgroundImage(String imageUrl,String pageUrl){
     backgroundExecutor.execute(()->{HttpURLConnection c=null;boolean cachedOk=false;boolean registered=activeImageDownloads.add(imageUrl);if(!registered){backgroundLog("image-duplicate-skip","url="+imageUrl);runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});return;}String stage="download-start";backgroundLog("image-download-start","image="+imageUrl+" page="+pageUrl);try{android.content.SharedPreferences urlCache=getSharedPreferences("image_cache_index",MODE_PRIVATE);String priorName=urlCache.getString("image:"+imageUrl,null);if(priorName!=null){File priorFile=new File(backgroundCacheDir(),priorName);if(priorFile.isFile()){urlCache.edit().putString(pageUrl,priorName).apply();cachedOk=true;backgroundLog("image-url-cache-hit","file="+priorName+" url="+imageUrl);runOnUiThread(()->{if(webView!=null){String cached=getCachedSiteThumbnail(pageUrl);webView.evaluateJavascript("window.__siteThumbCached("+JSONObject.quote(pageUrl)+","+JSONObject.quote(cached)+");window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",true);",null);}});return;}}
@@ -480,7 +506,7 @@ public class MainActivity extends Activity {
   else if(requestCode==2026){if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null&&pendingDownloadBytes!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out!=null)out.write(pendingDownloadBytes);android.widget.Toast.makeText(this,"文件已保存",android.widget.Toast.LENGTH_SHORT).show();}catch(Exception e){android.widget.Toast.makeText(this,"保存失败",android.widget.Toast.LENGTH_SHORT).show();}}pendingDownloadBytes=null;}
  }
  private void openExternal(Uri uri){try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){}}
- @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
+ @Override public void onBackPressed(){if(previewContainer!=null&&previewContainer.getVisibility()==View.VISIBLE){if(previewWebView!=null&&previewWebView.canGoBack())previewWebView.goBack();else closeAndroidPreview();}else if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
  @Override protected void onSaveInstanceState(Bundle out){if(webView!=null)webView.saveState(out);super.onSaveInstanceState(out);}
- @Override protected void onDestroy(){backgroundExecutor.shutdownNow();crawlerExecutor.shutdownNow();if(crawlerWebView!=null){crawlerWebView.stopLoading();crawlerWebView.destroy();crawlerWebView=null;}super.onDestroy();}
+ @Override protected void onDestroy(){backgroundExecutor.shutdownNow();crawlerExecutor.shutdownNow();if(crawlerWebView!=null){crawlerWebView.stopLoading();crawlerWebView.destroy();crawlerWebView=null;}if(previewWebView!=null){previewWebView.stopLoading();previewWebView.destroy();previewWebView=null;}super.onDestroy();}
 }
