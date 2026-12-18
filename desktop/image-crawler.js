@@ -11,12 +11,12 @@ function absolute(value, base) {
   catch (_) { return null; }
 }
 
-function candidatesFrom(html, base) {
+function relevanceScore(text) {\n  const s = String(text || '').toLowerCase(); let score = 0;\n  for (const word of ['asian','korean','japanese','chinese','taiwan','gravure','cosplay','coser','model','portrait','photo book','photobook','gallery','写真','写真集','人像','模特']) if (s.includes(word)) score += 5;\n  for (const word of ['avatar','logo','icon','sprite','emoji','badge','button','qrcode','favicon','placeholder','loading','tracking','pixel','banner','ad-']) if (s.includes(word)) score -= 30;\n  return score;\n}\n\nfunction candidatesFrom(html, base) {
   const out = [], seen = new Set();
   const add = value => {
     const u = absolute(value, base);
     if (u && !/(?:avatar|logo|icon|sprite|banner|emoji|badge|button|qrcode|favicon|placeholder|loading|tracking|pixel)(?:[._/?=-]|$)/i.test(u) && !seen.has(u)) {
-      seen.add(u); out.push(u);
+      seen.add(u); out.push({ url: u, score: relevanceScore(hint + ' ' + u) });
     }
   };
   const tags = html.match(/<(?:meta|img|source|link)\b[^>]*>/gi) || [];
@@ -26,23 +26,23 @@ function candidatesFrom(html, base) {
     const tagName = /^<\s*(\w+)/.exec(tag)?.[1]?.toLowerCase();
     const key = (attrs.property || attrs.name || attrs.rel || '').toLowerCase();
     if (tagName === 'meta') {
-      if (/image|thumbnail|poster/.test(key)) add(attrs.content);
+      if (/image|thumbnail|poster/.test(key)) add(attrs.content, tag + ' ' + key);
     } else if (tagName === 'img' || tagName === 'source') {
-      for (const attr of ['data-src','data-original','data-original-src','data-lazy-src','data-lazy','data-url','data-image','data-img','data-echo','data-cfsrc','data-ks-lazyload','data-actualsrc','data-zoom-image','data-flickity-lazyload','src']) add(attrs[attr]);
+      for (const attr of ['data-src','data-original','data-original-src','data-lazy-src','data-lazy','data-url','data-image','data-img','data-echo','data-cfsrc','data-ks-lazyload','data-actualsrc','data-zoom-image','data-flickity-lazyload','src']) add(attrs[attr], tag + ' ' + (attrs.alt || '') + ' ' + (attrs.title || '') + ' ' + (attrs.class || '') + ' ' + (attrs.id || ''));
       for (const attr of ['srcset','data-srcset']) if (attrs[attr]) {
         for (const entry of attrs[attr].split(',')) add(entry.trim().split(/\s+/)[0]);
       }
-    } else if (tagName === 'link' && /image_src|preload/i.test(attrs.rel || '') && /image/i.test(attrs.as || 'image')) add(attrs.href);
+    } else if (tagName === 'link' && /image_src|preload/i.test(attrs.rel || '') && /image/i.test(attrs.as || 'image')) add(attrs.href, tag);
     if (out.length >= MAX_CANDIDATES) break;
   }
   if (out.length < MAX_CANDIDATES) {
     const css = /background(?:-image)?\s*:[^;{}]{0,240}?url\(\s*(['"]?)(.*?)\1\s*\)/gi;
-    for (const m of html.matchAll(css)) { add(m[2]); if (out.length >= MAX_CANDIDATES) break; }
+    for (const m of html.matchAll(css)) { add(m[2], m[0]); if (out.length >= MAX_CANDIDATES) break; }
   }
   if (out.length < MAX_CANDIDATES) {
     const normalized = html.replace(/\\\//g, '/').replace(/&amp;/g, '&');
     const embedded = /["']([^"'\s<>]{8,500}\.(?:jpe?g|png|webp|gif|avif)(?:\?[^"'\s<>]*)?)["']/gi;
-    for (const m of normalized.matchAll(embedded)) { add(m[1]); if (out.length >= MAX_CANDIDATES) break; }
+    for (const m of normalized.matchAll(embedded)) { add(m[1], m[0]); if (out.length >= MAX_CANDIDATES) break; }
   }
   return out;
 }
@@ -115,8 +115,8 @@ async function fetchBackgroundImage(pageUrl) {
     const html = (await response.text()).slice(0, MAX_HTML);
     const urls = candidatesFrom(html, response.url || page.href);
     for (let i = 0; i < urls.length; i += 16) {
-      const batch = await Promise.all(urls.slice(i, i + 16).map(url => fetchOneImage(url, response.url || page.href)));
-      const valid = batch.filter(Boolean).sort((a, b) => b.area - a.area);
+      const batch = await Promise.all(urls.slice(i, i + 16).map(item => fetchOneImage(item.url, response.url || page.href).then(result => result ? { ...result, relevance: item.score } : null)));
+      const valid = batch.filter(Boolean).sort((a, b) => (b.relevance * 100000000 + b.area) - (a.relevance * 100000000 + a.area));
       if (valid.length) return valid[0].data;
     }
   } catch (_) { }
