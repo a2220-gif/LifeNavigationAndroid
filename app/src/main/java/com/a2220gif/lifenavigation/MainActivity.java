@@ -4,10 +4,6 @@ import android.app.Activity;
 import android.graphics.BitmapFactory;
 import android.graphics.Bitmap;
 import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.face.Face;
-import com.google.mlkit.vision.face.FaceDetection;
-import com.google.mlkit.vision.face.FaceDetector;
-import com.google.mlkit.vision.face.FaceDetectorOptions;
 import com.google.mlkit.vision.pose.Pose;
 import com.google.mlkit.vision.pose.PoseDetection;
 import com.google.mlkit.vision.pose.PoseDetector;
@@ -130,44 +126,20 @@ public class MainActivity extends Activity {
   return false;
  }
 
- // 本地 AI 人脸识别：保留原有人脸检测能力，与人体形体识别并行使用。
- private boolean hasPersonFace(byte[] data){
-  Bitmap bitmap=null;FaceDetector detector=null;
-  try{
-   BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
-   BitmapFactory.decodeByteArray(data,0,data.length,opts);
-   if(opts.outWidth<1||opts.outHeight<1)return false;
-   int sample=1;while(Math.max(opts.outWidth/sample,opts.outHeight/sample)>1280)sample*=2;
-   opts.inJustDecodeBounds=false;opts.inSampleSize=sample;opts.inPreferredConfig=Bitmap.Config.ARGB_8888;
-   bitmap=BitmapFactory.decodeByteArray(data,0,data.length,opts);if(bitmap==null)return false;
-   FaceDetectorOptions options=new FaceDetectorOptions.Builder()
-    .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
-    .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_NONE)
-    .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_NONE)
-    .enableTracking().build();
-   detector=FaceDetection.getClient(options);
-   java.util.List<Face> faces=Tasks.await(detector.process(InputImage.fromBitmap(bitmap,0)),15,TimeUnit.SECONDS);
-   return faces!=null&&!faces.isEmpty();
-  }catch(Exception ignored){}finally{if(detector!=null)detector.close();if(bitmap!=null)bitmap.recycle();}
-  return false;
- }
- // 三路人物识别融合结果：人脸与人体姿态分别提供证据，人物层负责融合，不把单一模型失败当作否定。
+ // 人脸识别已关闭；仅使用本地 ML Kit Pose Detection 进行人体姿态识别。
  private static class PersonRecognitionResult {
-  final boolean faceDetected,bodyDetected,personDetected;
-  final float faceScore,bodyScore,personScore;
-  PersonRecognitionResult(boolean face,boolean body){
-   faceDetected=face;bodyDetected=body;
-   faceScore=face?0.85f:0.0f;bodyScore=body?0.80f:0.0f;
-   personDetected=face||body;
-   personScore=face&&body?0.98f:(face?faceScore:(body?bodyScore:0.0f));
+  final boolean bodyDetected,personDetected;
+  final float bodyScore,personScore;
+  PersonRecognitionResult(boolean body){
+   bodyDetected=body;
+   bodyScore=body?0.80f:0.0f;
+   personDetected=body;
+   personScore=bodyScore;
   }
  }
- // AI人物识别融合层：人脸识别与人体形态/姿态识别独立运行，任一可靠证据即可确认人物。
- // 双路同时命中时提高融合置信度；日志用于分析识别表现和后续规则迭代。
+ // 人物筛选仅依据人体姿态关键点；不再调用人脸检测模型。
  private PersonRecognitionResult recognizePerson(byte[] data){
-  boolean face=hasPersonFace(data);
-  boolean body=hasPersonBody(data);
-  return new PersonRecognitionResult(face,body);
+  return new PersonRecognitionResult(hasPersonBody(data));
  }
  private boolean hasPersonFaceOrBody(byte[] data){return recognizePerson(data).personDetected;}
 
@@ -270,7 +242,7 @@ public class MainActivity extends Activity {
   finally{if(c!=null)c.disconnect();}
  }
  // 自适应多页爬取：从入口页扩展到同站高相关相册/分页，边抓取边累计候选；
- // 人脸与人体姿态识别仍在图片落盘前执行，识别反馈决定继续尝试后续候选。
+ // 人体姿态识别仍在图片落盘前执行，识别反馈决定继续尝试后续候选。
  // 隐藏 WebView 动态渲染：执行页面原有脚本，并通过分段滚动触发懒加载。
  // 不模拟点击、不提交表单、不绕过登录或站点访问控制。
  private String renderPageForCrawler(String pageUrl){
@@ -417,7 +389,7 @@ public class MainActivity extends Activity {
      while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length==0)return;
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
      if(data.length<16){backgroundLog("image-invalid","too-small url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<1||bounds.outHeight<1){backgroundLog("image-invalid-dimensions","size="+bounds.outWidth+"x"+bounds.outHeight+" url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}
-     PersonRecognitionResult ai=recognizePerson(data);backgroundLog("ai-result","person="+ai.personDetected+" personScore="+ai.personScore+" face="+ai.faceDetected+" faceScore="+ai.faceScore+" body="+ai.bodyDetected+" bodyScore="+ai.bodyScore+" url="+imageUrl);if(!ai.personDetected){backgroundLog("ai-reject","reason=no-face-or-body-evidence url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}
+     PersonRecognitionResult ai=recognizePerson(data);backgroundLog("ai-result","person="+ai.personDetected+" personScore="+ai.personScore+" body="+ai.bodyDetected+" bodyScore="+ai.bodyScore+" url="+imageUrl);if(!ai.personDetected){backgroundLog("ai-reject","reason=no-body-pose-evidence url="+imageUrl);saveRejectedRecognitionImage(data,ext);return;}
      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
      File dir=backgroundCacheDir();if(!dir.exists()&&!dir.mkdirs())return;
      String key=hash.toString();File[] existing=dir.listFiles();String cachedName=key+ext;
@@ -427,7 +399,7 @@ public class MainActivity extends Activity {
     }catch(Exception e){backgroundLog("image-download-error","url="+imageUrl+" error="+e.getClass().getSimpleName()+":"+e.getMessage());}finally{if(c!=null)c.disconnect();activeImageDownloads.remove(imageUrl);if(!cachedOk)runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});}});
    }
    @JavascriptInterface public String getCachedBackgroundImages(){
-    // 启动阶段只读取少量已筛选缓存；不在启动时重复运行耗时的人脸/姿态模型。
+    // 启动阶段只读取少量已筛选缓存；不在启动时重复运行耗时的人体姿态模型。
     long started=System.currentTimeMillis();
     try{
      File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File dir=new File(base,"图片缓存");
