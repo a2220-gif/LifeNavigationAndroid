@@ -82,9 +82,9 @@ function discoverPages(html, baseUrl) {
       if (score > 0 && value !== base.href) found.set(value, Math.max(score, found.get(value) || 0));
     } catch (_) {}
   }
-  const frames = html.match(/<iframe\\b[^>]*>/gi) || [];
+  const frames = html.match(/<iframe\b[^>]*>/gi) || [];
   for (const tag of frames) {
-    const src = /src\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i.exec(tag);
+    const src = /src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag);
     if (!src) continue;
     try {
       const u = new URL(src[1] ?? src[2] ?? src[3] ?? '', base);
