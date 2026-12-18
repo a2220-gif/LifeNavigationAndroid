@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
     }
     if(confident>=5&&torsoOrLimb)return true;
    }
-  }catch(Exception ignored){}finally{if(detector!=null)detector.close();if(bitmap!=null)bitmap.recycle();}
+  }catch(Exception e){backgroundLog("pose-detection-error",e.toString());}finally{if(detector!=null)detector.close();if(bitmap!=null)bitmap.recycle();}
   return false;
  }
 
@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
    detector=FaceDetection.getClient(options);
    java.util.List<Face> faces=Tasks.await(detector.process(InputImage.fromBitmap(bitmap,0)),15,TimeUnit.SECONDS);
    return faces!=null&&!faces.isEmpty();
-  }catch(Exception ignored){}finally{if(detector!=null)detector.close();if(bitmap!=null)bitmap.recycle();}
+  }catch(Exception e){backgroundLog("face-detection-error",e.toString());}finally{if(detector!=null)detector.close();if(bitmap!=null)bitmap.recycle();}
   return false;
  }
  private boolean hasPersonFaceOrBody(byte[] data){return hasPersonFace(data)||hasPersonBody(data);}
@@ -182,7 +182,7 @@ public class MainActivity extends Activity {
     if(status>=200&&status<300&&type!=null&&type.toLowerCase().contains("html")){
      InputStream in=c.getInputStream();BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"));StringBuilder html=new StringBuilder();String line;
      while((line=reader.readLine())!=null&&html.length()<3000000)html.append(line).append('\n');reader.close();images=extractImages(html.toString(),c.getURL().toString());backgroundLog("html-extract","url="+pageUrl+" htmlChars="+html.length()+" candidates="+images.length());
-    }
+    }else{backgroundLog("page-content-reject","url="+pageUrl+" status="+status+" contentType="+type);}
    }catch(Exception e){backgroundLog("page-fetch-error","url="+pageUrl+" error="+e);}finally{if(c!=null)c.disconnect();}
    final String json=images.toString();backgroundLog("candidate-result","url="+pageUrl+" candidates="+images.length());
    runOnUiThread(()->{if(webView!=null){String id=requestId.replaceAll("[^a-zA-Z0-9_-]","");webView.evaluateJavascript("window.__bgCandidates&&window.__bgCandidates('"+id+"',"+JSONObject.quote(json)+");",null);}});
