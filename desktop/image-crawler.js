@@ -1,5 +1,5 @@
 const MAX_HTML = 3 * 1024 * 1024;
-const MAX_IMAGE = 5 * 1024 * 1024;
+const MAX_IMAGE = 20 * 1024 * 1024;
 const TIMEOUT = 9000;
 const MAX_CANDIDATES = 600;
 
@@ -108,7 +108,7 @@ async function fetchOneImage(imageUrl, referer) {
     const bytes = Buffer.from(await image.arrayBuffer());
     if (!bytes.length || bytes.length > MAX_IMAGE) return null;
     const size = imageDimensions(bytes);
-    if (!size || size.w < 700 || size.h < 450 || size.w / size.h <= 1.18) return null;
+    if (!size || size.w < 1 || size.h < 1 || size.h <= size.w) return null;
     return { data: 'data:' + type + ';base64,' + bytes.toString('base64'), area: size.w * size.h };
   } catch (_) { return null; }
 }
