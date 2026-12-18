@@ -140,6 +140,36 @@ async function fetchOneImage(imageUrl, referer) {
   } catch (_) { return null; }
 }
 
+
+async function renderPage(pageUrl) {
+  let win = null;
+  try {
+    const { BrowserWindow } = require('electron');
+    win = new BrowserWindow({
+      show: false, width: 1280, height: 1800,
+      webPreferences: { offscreen: true, backgroundThrottling: false, javascript: true, images: true, contextIsolation: true, sandbox: true }
+    });
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    const load = win.loadURL(pageUrl, { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' });
+    await Promise.race([load, new Promise((_, reject) => setTimeout(() => reject(new Error('page load timeout')), 14000))]);
+    const script = [
+      '(async function(){',
+      'for(let i=0;i<5;i++){const h=Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);window.scrollTo(0,Math.min(h,(i+1)*Math.max(600,innerHeight*0.85)));await new Promise(r=>setTimeout(r,500));}',
+      'window.scrollTo(0,0);await new Promise(r=>setTimeout(r,350));',
+      'const urls=new Set();const add=v=>{if(typeof v==="string"&&/^https?:/i.test(v))urls.add(v);};',
+      'for(const e of document.images){add(e.currentSrc);add(e.src);}',
+      'for(const e of document.querySelectorAll("source"))add(e.src);',
+      'for(const e of document.querySelectorAll("video"))add(e.poster);',
+      'for(const e of Array.from(document.querySelectorAll("*")).slice(0,8000)){const b=getComputedStyle(e).backgroundImage;if(b&&b!=="none")for(const m of b.matchAll(/url\\(["\\\\"]?(.*?)["\\\\"]?\\)/g))add(m[1]);}',
+      'for(const e of performance.getEntriesByType("resource"))if(/\\.(jpe?g|png|webp|gif|avif)(?:[?#]|$)/i.test(e.name))add(e.name);',
+      'return {html:document.documentElement?document.documentElement.outerHTML:"",urls:Array.from(urls)};',
+      '})()'
+    ].join('');
+    return await win.webContents.executeJavaScript(script, true);
+  } catch (_) { return null; }
+  finally { if (win && !win.isDestroyed()) win.destroy(); }
+}
+
 async function fetchBackgroundImage(pageUrl) {
   try {
     const entry = new URL(pageUrl);
@@ -160,11 +190,19 @@ async function fetchBackgroundImage(pageUrl) {
         'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
       }});
       if (!response.ok || !/html/i.test(response.headers.get('content-type') || '')) continue;
-      const html = (await response.text()).slice(0, MAX_HTML);
+      let html = (await response.text()).slice(0, MAX_HTML);
       const base = response.url || current;
       for (const item of candidatesFrom(html, base)) {
         if (!ranked.has(item.url) || ranked.get(item.url) < item.score) ranked.set(item.url, item.score);
         if (ranked.size >= 360) break;
+      }
+      const rendered = await renderPage(base);
+      if (rendered) {
+        html += ' ' + rendered.html;
+        for (const url of rendered.urls || []) if (!ranked.has(url)) ranked.set(url, relevanceScore(url));
+        for (const item of candidatesFrom(rendered.html || '', base)) {
+          if (!ranked.has(item.url) || ranked.get(item.url) < item.score) ranked.set(item.url, item.score);
+        }
       }
       for (const link of discoverPages(html, base)) {
         if (!visited.has(link) && !queue.includes(link) && queue.length < 30) queue.push(link);
@@ -183,4 +221,4 @@ async function fetchBackgroundImage(pageUrl) {
   return null;
 }
 
-module.exports = { fetchBackgroundImage, candidatesFrom, imageDimensions };
+module.exports = { fetchBackgroundImage, candidatesFrom, imageDimensions, renderPage };

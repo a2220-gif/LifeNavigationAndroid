@@ -272,7 +272,7 @@ public class MainActivity extends Activity {
      crawlerWebView.setWebViewClient(new WebViewClient(){
       @Override public void onPageFinished(WebView view,String url){
        super.onPageFinished(view,url);
-       if(!pageUrl.equals(url)&&!url.startsWith(pageUrl))return;
+       
        view.evaluateJavascript("(function(){var n=0;function step(){var h=Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);window.scrollTo(0,Math.min(h,(n+1)*Math.max(500,window.innerHeight*0.85)));n++;if(n<5)setTimeout(step,420);else setTimeout(function(){window.scrollTo(0,0);},250);}step();})()",null);
        mainHandler.postDelayed(()->{
         try{
