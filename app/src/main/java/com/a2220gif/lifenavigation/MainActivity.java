@@ -310,8 +310,9 @@ public class MainActivity extends Activity {
    while(!frontier.isEmpty()&&pages<6&&System.currentTimeMillis()<deadline&&candidates.size()<360){
     String current=frontier.remove(0);if(current==null||!visited.add(current))continue;pages++;
     backgroundLog("ai-crawler-visit","page="+pages+" url="+current);
-    String html=downloadHtmlPage(current);if(html==null)continue;
-    String rendered=renderPageForCrawler(current);if(rendered!=null&&!rendered.isEmpty()){html=html+" "+rendered;backgroundLog("ai-crawler-render-success","url="+current+" renderedChars="+rendered.length());}
+    String html=downloadHtmlPage(current);String rendered=renderPageForCrawler(current);
+    if((html==null||html.isEmpty())&&(rendered==null||rendered.isEmpty()))continue;
+    if(html==null)html="";if(rendered!=null&&!rendered.isEmpty()){html=html+" "+rendered;backgroundLog("ai-crawler-render-success","url="+current+" renderedChars="+rendered.length());}
     JSONArray extracted=extractImages(html,current);
     for(int i=0;i<extracted.length()&&candidates.size()<360;i++){
      String image=extracted.optString(i,"");if(!image.isEmpty())candidates.put(image,imageRelevance("",image));

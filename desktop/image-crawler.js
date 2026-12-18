@@ -184,21 +184,27 @@ async function fetchBackgroundImage(pageUrl) {
       if (!current || visited.has(current)) continue;
       visited.add(current);
       pages++;
-      const response = await fetchWithTimeout(current, { headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml',
-        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
-      }});
-      if (!response.ok || !/html/i.test(response.headers.get('content-type') || '')) continue;
-      let html = (await response.text()).slice(0, MAX_HTML);
-      const base = response.url || current;
-      for (const item of candidatesFrom(html, base)) {
+      let html = '';
+      let base = current;
+      try {
+        const response = await fetchWithTimeout(current, { headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml',
+          'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
+        }});
+        if (response.ok && /html/i.test(response.headers.get('content-type') || '')) {
+          html = (await response.text()).slice(0, MAX_HTML);
+          base = response.url || current;
+        }
+      } catch (_) {}
+      if (html) for (const item of candidatesFrom(html, base)) {
         if (!ranked.has(item.url) || ranked.get(item.url) < item.score) ranked.set(item.url, item.score);
         if (ranked.size >= 360) break;
       }
       const rendered = await renderPage(base);
+      if (!html && !rendered) continue;
       if (rendered) {
-        html += ' ' + rendered.html;
+        html += ' ' + (rendered.html || '');
         for (const url of rendered.urls || []) if (!ranked.has(url)) ranked.set(url, relevanceScore(url));
         for (const item of candidatesFrom(rendered.html || '', base)) {
           if (!ranked.has(item.url) || ranked.get(item.url) < item.score) ranked.set(item.url, item.score);
