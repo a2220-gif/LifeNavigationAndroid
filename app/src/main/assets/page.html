@@ -298,10 +298,10 @@ function bgSimilarity(a,b){const aa=new Set(bgTokens(a)),bb=new Set(bgTokens(b))
 function bgPreferenceWeight(u){let weight=0;for(const x of bgLikeProfiles){const sim=bgSimilarity(u,x);if(sim>.18)weight+=Math.round(40*sim);}for(const x of bgDislikeProfiles){const sim=bgSimilarity(u,x);if(sim>.18)weight-=Math.round(40*sim);}return Math.max(-100,Math.min(100,weight));}
 function bgRejected(u){
   if(typeof u!=='string'||!u.trim())return true;
-  try{
-    const parsed=new URL(u);
-    return !['http:','https:'].includes(parsed.protocol)||!parsed.hostname||!!parsed.username||!!parsed.password;
-  }catch(_){return true;}
+  const match=u.trim().match(/^https?:\\/\\/([^/?#\\s]+)(?:[/?#]|$)/i);
+  if(!match)return true;
+  const authority=match[1];
+  return !authority||authority.includes('@');
 }
 function bgPreferred(u){return bgPreferenceWeight(u)>0;}
 function setGlobalBackground(item,add=true){if(!item||!item.source)return;bgCurrentUrl=item.sourceUrl||item.siteUrl||'';document.getElementById('globalBackgroundImage').src=item.source;if(add&&!bgItems.some(x=>x.source===item.source&&x.sourceUrl===item.sourceUrl))bgItems.push(item);bgIndex=bgItems.indexOf(item);}
