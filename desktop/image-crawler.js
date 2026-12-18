@@ -14,7 +14,7 @@ function absolute(value, base) {
 function relevanceScore(text) {
   const s = String(text || '').toLowerCase();
   let score = 0;
-  for (const word of ['asian','korean','japanese','chinese','taiwan','gravure','cosplay','coser','model','portrait','photo book','photobook','gallery','写真','写真集','人像','模特']) if (s.includes(word)) score += 5;
+  for (const word of ['asian','korean','japanese','chinese','taiwan','gravure','cosplay','coser','model','portrait','photo book','photobook','gallery','写真','写真集','人像','模特','sexy','glamour','lingerie','swimsuit','bikini','underwear','erotic','nude','uncensored']) if (s.includes(word)) score += 5;
   for (const word of ['avatar','logo','icon','sprite','emoji','badge','button','qrcode','favicon','placeholder','loading','tracking','pixel','banner','ad-']) if (s.includes(word)) score -= 30;
   return score;
 }
