@@ -7,7 +7,7 @@
 <style>
 :root{color-scheme:dark;--bg:#090f1d;--panel:#111c30;--text:#e8eefc;--muted:#9aabc7;--line:#263653;--blue:#4f8cff;--gold:#f4c66a;--radius:18px}
 *{box-sizing:border-box}html{font-family:system-ui,-apple-system,"Noto Sans",Arial,sans-serif;background:var(--bg);color:var(--text)}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#1b3765 0,transparent 48%),var(--bg);color:var(--text)}
+body{margin:0;min-height:100vh;background:transparent;color:var(--text)}body>header,body>nav,body>main{position:relative;z-index:1}
 button,input{font:inherit}button{cursor:pointer}
 header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:16px 22px;background:rgba(9,15,29,.94);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
 header h1{font-size:1.25rem;letter-spacing:.04em;margin:0;font-weight:750}header h1:before{content:"✦";color:#76a8ff;margin-right:9px}
@@ -31,7 +31,7 @@ tbody tr:hover{border-color:#5b8fe5;transform:translateY(-1px)}td{display:block;
 .badge{display:inline-block;background:#354968;color:#c6d8f6;font-size:.7rem;padding:3px 8px;border-radius:20px;margin-left:7px}.badge.adult{background:#542b42;color:#ffb9d2}
 #photosSection>div:first-child{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap}
 .preview-note{padding:8px 10px;color:var(--muted);font-size:.78rem}
-.site-thumb{position:absolute;inset:-13px;width:calc(100% + 26px);height:calc(100% + 26px);display:block;object-fit:cover;border-radius:inherit;margin:0;background:#0c1729;border:0;opacity:.48;z-index:-2;pointer-events:none}.site-thumb-placeholder{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.78rem}
+
 
 [data-theme="light"]{color-scheme:light;--bg:#f2f5fb;--panel:#fff;--text:#1c2940;--muted:#64748b;--line:#d8e0ee}
 body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 0,transparent 48%),#f2f5fb;color:#1c2940}
@@ -57,9 +57,22 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
   main,nav{max-width:1360px}
   tbody{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+#globalBackground{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:var(--bg)}
+#globalBackground img{width:100%;height:100%;object-fit:cover;display:block;opacity:.48}
+#globalBackground:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,20,.55),rgba(5,10,20,.43) 55%,rgba(5,10,20,.68))}
+.card{background:rgba(17,28,48,.68)!important;backdrop-filter:blur(5px)}
+tbody tr{background:rgba(22,36,59,.62)!important;backdrop-filter:blur(4px)}
+#bgFeedback{position:fixed;z-index:50;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:28px;pointer-events:none}
+#bgFeedback button{pointer-events:auto;width:54px;height:48px;border:1px solid #ffffff55;border-radius:24px;background:rgba(12,20,35,.82);backdrop-filter:blur(12px);font-size:26px;box-shadow:0 5px 20px #0006}
+#bgFeedback button:active{transform:scale(.94)}
+[data-theme="light"] #globalBackground:after{background:rgba(245,248,255,.48)}
+[data-theme="light"] .card{background:rgba(255,255,255,.72)!important}
+
 </style>
 </head>
 <body data-theme="dark">
+<div id="globalBackground"><img id="globalBackgroundImage" alt=""></div>
 <header>
   <h1>生活导航</h1>
   <button id="themeToggle">🌙</button>
@@ -114,6 +127,7 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
     <div id="warehouseList"><div class="file-empty">还没有保存文件，点击“添加文件”开始。</div></div>
   </section>
 </main>
+<div id="bgFeedback"><button id="bgLike" type="button" aria-label="喜欢这张背景">❤️</button><button id="bgDislike" type="button" aria-label="不喜欢这张背景">💔</button></div>
 <script>
 /* ===================== 数据 ===================== */
 const defaultData=[
@@ -176,39 +190,8 @@ function saveData(){localStorage.setItem('siteData',JSON.stringify(sites));}
 /* ===================== 渲染 ===================== */
 let favorites=JSON.parse(localStorage.getItem('siteFavorites')||'[]');
 function matchesSearch(row){const q=(document.getElementById('searchInput')?.value||'').trim().toLowerCase();return !q||row[0].toLowerCase().includes(q)||row[1].toLowerCase().includes(q);}
-let siteThumbSequence=0;
-const siteThumbPending=new Map();
-function showSiteThumb(id,source){
-  const img=siteThumbPending.get(id);if(!img||!source)return;
-  img.src=source;img.classList.remove('site-thumb-placeholder');siteThumbPending.delete(id);
-}
-window.__bgCandidates=function(id,json){
-  let candidates=[];try{candidates=JSON.parse(json)||[];}catch(_){}
-  const img=siteThumbPending.get(id);if(!img)return;
-  const pageUrl=img.dataset.pageUrl;
-  const candidate=candidates.find(v=>String(v).startsWith('https://')||String(v).startsWith('http://'));
-  if(!candidate){img.alt='暂时无法获取网页缩略图';img.classList.add('site-thumb-placeholder');siteThumbPending.delete(id);return;}
-  showSiteThumb(id,candidate);
-  if(window.AndroidBridge&&AndroidBridge.cacheBackgroundImage)AndroidBridge.cacheBackgroundImage(candidate,pageUrl);
-};
-window.__siteThumbCached=function(pageUrl,dataUrl){
-  document.querySelectorAll('.site-thumb').forEach(img=>{if(img.dataset.pageUrl===pageUrl&&dataUrl)img.src=dataUrl;});
-};
-async function loadSiteThumbnail(img,url){
-  const id='site-thumb-'+(++siteThumbSequence);img.dataset.pageUrl=url;siteThumbPending.set(id,img);
-  if(window.AndroidBridge&&AndroidBridge.getCachedSiteThumbnail){
-    try{const cached=AndroidBridge.getCachedSiteThumbnail(url);if(cached){img.src=cached;siteThumbPending.delete(id);return;}}catch(_){}
-    if(AndroidBridge.requestImageCandidates){AndroidBridge.requestImageCandidates(url,id);return;}
-  }
-  if(window.DesktopBridge&&DesktopBridge.getSiteThumbnail){
-    try{const cached=await DesktopBridge.getSiteThumbnail(url);if(cached){img.src=cached;siteThumbPending.delete(id);return;}}catch(_){}
-    try{const fresh=await DesktopBridge.fetchSiteThumbnail(url);if(fresh){img.src=fresh;siteThumbPending.delete(id);return;}}catch(_){}
-  }
-  img.alt='网页缩略图暂不可用';img.classList.add('site-thumb-placeholder');siteThumbPending.delete(id);
-}
 function siteCard([name,url,type]){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  const thumb=document.createElement('img');thumb.className='site-thumb';thumb.alt=name+' 网页缩略图';thumb.loading='lazy';thumb.decoding='async';thumb.referrerPolicy='no-referrer';td.appendChild(thumb);loadSiteThumbnail(thumb,url);
   const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
   const badge=document.createElement('span');badge.className='badge'+(type==='adult'?' adult':'');badge.textContent=type==='adult'?'COS写真 18+':'COS写真';title.appendChild(badge);
   const link=document.createElement('a');link.className='site-url';link.href=url;link.target='_blank';link.rel='noopener';link.textContent=url;
@@ -227,6 +210,26 @@ function fillTable(id,rows){
 function renderAdult(){fillTable('tbodyAdult',sites.filter(r=>r[2]==='adult'));}
 function renderNormal(){fillTable('tbodyNormal',sites.filter(r=>r[2]==='normal'));}
 function renderCurrent(){if(currentTab==='photos'){renderAdult();renderNormal();}}
+
+/* ===================== 全局背景图库 ===================== */
+let bgItems=[],bgIndex=-1,bgCurrentUrl='',bgInitialized=false;
+let bgLikeProfiles=JSON.parse(localStorage.getItem('bgLikeProfiles')||'[]');
+let bgDislikeProfiles=JSON.parse(localStorage.getItem('bgDislikeProfiles')||'[]');
+function bgTokens(v){return String(v||'').toLowerCase().replace(/https?:\/\//g,' ').replace(/[^a-z0-9\u4e00-\u9fff]+/g,' ').split(/\s+/).filter(x=>x.length>2&&!['https','www','jpg','jpeg','webp','image','images','photo','photos','upload','uploads','thumb','large','small'].includes(x));}
+function bgSimilarity(a,b){const aa=new Set(bgTokens(a)),bb=new Set(bgTokens(b));if(!aa.size||!bb.size)return 0;let n=0;aa.forEach(x=>{if(bb.has(x))n++;});return n/Math.max(aa.size,bb.size);}
+function bgRejected(u){return bgDislikeProfiles.some(x=>bgSimilarity(u,x)>.28);}
+function setGlobalBackground(item,add=true){if(!item||!item.source)return;bgCurrentUrl=item.sourceUrl||item.siteUrl||'';document.getElementById('globalBackgroundImage').src=item.source;if(add&&!bgItems.some(x=>x.source===item.source&&x.sourceUrl===item.sourceUrl))bgItems.push(item);bgIndex=bgItems.indexOf(item);}
+function nextGlobalBackground(){if(bgItems.length<2)return;for(let n=1;n<=bgItems.length;n++){const i=(bgIndex+n)%bgItems.length,u=bgItems[i].sourceUrl||bgItems[i].siteUrl||'';if(!bgRejected(u)){bgIndex=i;bgCurrentUrl=u;document.getElementById('globalBackgroundImage').src=bgItems[i].source;return;}}}
+document.addEventListener('dblclick',e=>{if(!e.target.closest('button,a,input,textarea,select'))nextGlobalBackground();});
+document.getElementById('bgLike').addEventListener('click',()=>{if(!bgCurrentUrl)return;bgLikeProfiles=[...new Set([...bgLikeProfiles,bgCurrentUrl])];localStorage.setItem('bgLikeProfiles',JSON.stringify(bgLikeProfiles));nextGlobalBackground();});
+document.getElementById('bgDislike').addEventListener('click',()=>{if(!bgCurrentUrl)return;bgDislikeProfiles=[...new Set([...bgDislikeProfiles,bgCurrentUrl])];localStorage.setItem('bgDislikeProfiles',JSON.stringify(bgDislikeProfiles));nextGlobalBackground();});
+function parseCachedBackgrounds(raw){try{const v=typeof raw==='string'?JSON.parse(raw):raw;return Array.isArray(v)?v:[];}catch(_){return [];}}
+function addBackgroundCandidate(url,siteUrl){if(!url||bgRejected(siteUrl))return;if(window.AndroidBridge&&AndroidBridge.cacheBackgroundImage){AndroidBridge.cacheBackgroundImage(url,siteUrl);setGlobalBackground({source:url,sourceUrl:siteUrl,siteUrl});return;}if(window.DesktopBridge&&DesktopBridge.fetchBackgroundImage){DesktopBridge.fetchBackgroundImage(siteUrl).then(data=>{if(data){DesktopBridge.saveBackgroundImage(data,siteUrl);setGlobalBackground({source:data,sourceUrl:siteUrl,siteUrl});}}).catch(()=>{});}}
+let bgCrawlQueue=[],bgCrawlBusy=false,bgCrawlPos=0;
+window.__bgCandidates=function(id,json){const site=bgCrawlQueue.find(x=>x.id===id);if(!site)return;let c=[];try{c=JSON.parse(json)||[];}catch(_){}if(c.length&&!bgRejected(site.url))addBackgroundCandidate(c[0],site.url);bgCrawlBusy=false;setTimeout(crawlNextBackgroundSite,1000);};
+function crawlNextBackgroundSite(){if(bgCrawlBusy||bgCrawlPos>=bgCrawlQueue.length)return;const item=bgCrawlQueue[bgCrawlPos++];if(bgRejected(item.url)){setTimeout(crawlNextBackgroundSite,100);return;}bgCrawlBusy=true;if(window.AndroidBridge&&AndroidBridge.requestImageCandidates){AndroidBridge.requestImageCandidates(item.url,item.id);return;}if(window.DesktopBridge&&DesktopBridge.fetchBackgroundImage){DesktopBridge.fetchBackgroundImage(item.url).then(data=>{if(data&&!bgRejected(item.url)){DesktopBridge.saveBackgroundImage(data,item.url);setGlobalBackground({source:data,sourceUrl:item.url,siteUrl:item.url});}}).catch(()=>{}).finally(()=>{bgCrawlBusy=false;setTimeout(crawlNextBackgroundSite,1000);});return;}bgCrawlBusy=false;}
+async function initGlobalBackground(){if(bgInitialized)return;bgInitialized=true;let cached=[];if(window.AndroidBridge&&AndroidBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(AndroidBridge.getCachedBackgroundImages());else if(window.DesktopBridge&&DesktopBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(await DesktopBridge.getCachedBackgroundImages());cached=cached.filter(x=>x&&x.source&&!bgRejected(x.siteUrl));cached.forEach(x=>bgItems.push({source:x.source,sourceUrl:x.siteUrl||'',siteUrl:x.siteUrl||''}));if(bgItems.length){const i=Math.floor(Math.random()*bgItems.length);setGlobalBackground(bgItems[i],false);}bgCrawlQueue=sites.map((s,i)=>({id:'global-bg-'+i,url:s[1]}));if(!bgItems.length)crawlNextBackgroundSite();}
+
 /* ===================== 新增行 ===================== */
 function addRow(){
   const name=document.getElementById('addName').value.trim();
@@ -290,6 +293,7 @@ function showPhotos(){
   photosSection.style.display='block';
   renderAdult();renderNormal();
   showView(currentPhotoView);
+  initGlobalBackground();
 }
 tabPhotos.addEventListener('click',showPhotos);
 tabWarehouse.addEventListener('click',showWarehouse);
