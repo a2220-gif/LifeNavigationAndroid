@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.graphics.BitmapFactory;
 import android.graphics.Bitmap;
 import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.face.Face;
+import com.google.mlkit.vision.face.FaceDetection;
+import com.google.mlkit.vision.face.FaceDetector;
+import com.google.mlkit.vision.face.FaceDetectorOptions;
 import com.google.mlkit.vision.pose.Pose;
 import com.google.mlkit.vision.pose.PoseDetection;
 import com.google.mlkit.vision.pose.PoseDetector;
@@ -88,6 +92,29 @@ public class MainActivity extends Activity {
   return false;
  }
 
+ // 本地 AI 人脸识别：保留原有人脸检测能力，与人体形体识别并行使用。
+ private boolean hasPersonFace(byte[] data){
+  Bitmap bitmap=null;FaceDetector detector=null;
+  try{
+   BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
+   BitmapFactory.decodeByteArray(data,0,data.length,opts);
+   if(opts.outWidth<1||opts.outHeight<1)return false;
+   int sample=1;while(Math.max(opts.outWidth/sample,opts.outHeight/sample)>1280)sample*=2;
+   opts.inJustDecodeBounds=false;opts.inSampleSize=sample;opts.inPreferredConfig=Bitmap.Config.ARGB_8888;
+   bitmap=BitmapFactory.decodeByteArray(data,0,data.length,opts);if(bitmap==null)return false;
+   FaceDetectorOptions options=new FaceDetectorOptions.Builder()
+    .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+    .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_NONE)
+    .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_NONE)
+    .enableTracking().build();
+   detector=FaceDetection.getClient(options);
+   java.util.List<Face> faces=Tasks.await(detector.process(InputImage.fromBitmap(bitmap,0)),15,TimeUnit.SECONDS);
+   return faces!=null&&!faces.isEmpty();
+  }catch(Exception ignored){}finally{if(detector!=null)detector.close();if(bitmap!=null)bitmap.recycle();}
+  return false;
+ }
+ private boolean hasPersonFaceOrBody(byte[] data){return hasPersonFace(data)||hasPersonBody(data);}
+
  private int imageRelevance(String hint,String url){
   String s=(String.valueOf(hint)+" "+String.valueOf(url)).toLowerCase();
   int score=0;
@@ -159,7 +186,7 @@ public class MainActivity extends Activity {
      int status=c.getResponseCode();String type=(c.getContentType()==null?"":c.getContentType().split(";")[0]).toLowerCase();
      if(status<200||status>=300||!type.startsWith("image/"))return;
      InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
-     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length<16)return;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<360||bounds.outHeight<480||bounds.outHeight<=bounds.outWidth*1.05)return;if(!hasPersonBody(data))return;
+     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length<16)return;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<360||bounds.outHeight<480||bounds.outHeight<=bounds.outWidth*1.05)return;if(!hasPersonFaceOrBody(data))return;
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
      File dir=backgroundCacheDir();if(!dir.exists()&&!dir.mkdirs())return;
@@ -179,7 +206,7 @@ public class MainActivity extends Activity {
      for(File file:files){if(!file.isFile()||file.length()>5*1024*1024||count>=60)continue;
       String name=file.getName().toLowerCase();String mime=name.endsWith(".png")?"image/png":name.endsWith(".webp")?"image/webp":name.endsWith(".gif")?"image/gif":name.endsWith(".avif")?"image/avif":"image/jpeg";
       String siteUrl="asian-photo-cache";for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(file.getName().equals(String.valueOf(entry.getValue()))){siteUrl=entry.getKey();break;}
-      try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)break;bytes.write(buf,0,n);}byte[] cachedData=bytes.toByteArray();if(cachedData.length==0||!hasPersonBody(cachedData))continue;
+      try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024)break;bytes.write(buf,0,n);}byte[] cachedData=bytes.toByteArray();if(cachedData.length==0||!hasPersonFaceOrBody(cachedData))continue;
        JSONObject item=new JSONObject();item.put("source","data:"+mime+";base64,"+Base64.encodeToString(cachedData,Base64.NO_WRAP));item.put("siteUrl",siteUrl);out.put(item);count++;
       }catch(Exception ignored){}
      }
