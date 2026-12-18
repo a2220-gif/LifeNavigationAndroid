@@ -356,21 +356,31 @@ public class MainActivity extends Activity {
     }catch(Exception e){backgroundLog("image-download-error","url="+imageUrl+" error="+e.getClass().getSimpleName()+":"+e.getMessage());}finally{if(c!=null)c.disconnect();if(!cachedOk)runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});}});
    }
    @JavascriptInterface public String getCachedBackgroundImages(){
+    // 启动阶段只读取少量已筛选缓存；不在启动时重复运行耗时的人脸/姿态模型。
+    long started=System.currentTimeMillis();
     try{
      File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File dir=new File(base,"图片缓存");
      File[] files=dir.listFiles();if(files==null)return "[]";
      java.util.Arrays.sort(files,(x,y)->Long.compare(y.lastModified(),x.lastModified()));
      android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
-     JSONArray out=new JSONArray();int count=0;
-     for(File file:files){if(!file.isFile()||file.length()>20*1024*1024||count>=60)continue;
-      String name=file.getName().toLowerCase();String mime=name.endsWith(".png")?"image/png":name.endsWith(".webp")?"image/webp":name.endsWith(".gif")?"image/gif":name.endsWith(".avif")?"image/avif":"image/jpeg";
+     JSONArray out=new JSONArray();int count=0;long totalBytes=0;
+     for(File file:files){
+      if(!file.isFile()||file.length()>20*1024*1024||count>=8||totalBytes>=24*1024*1024)continue;
+      String name=file.getName().toLowerCase();
+      if(!(name.endsWith(".jpg")||name.endsWith(".jpeg")||name.endsWith(".png")||name.endsWith(".webp")||name.endsWith(".gif")||name.endsWith(".avif")))continue;
+      String mime=name.endsWith(".png")?"image/png":name.endsWith(".webp")?"image/webp":name.endsWith(".gif")?"image/gif":name.endsWith(".avif")?"image/avif":"image/jpeg";
       String siteUrl="asian-photo-cache";for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(file.getName().equals(String.valueOf(entry.getValue()))){siteUrl=entry.getKey();break;}
-      try(InputStream in=new java.io.FileInputStream(file)){java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024)break;bytes.write(buf,0,n);}byte[] cachedData=bytes.toByteArray();if(cachedData.length==0||!hasPersonFaceOrBody(cachedData))continue;
-       JSONObject item=new JSONObject();item.put("source","data:"+mime+";base64,"+Base64.encodeToString(cachedData,Base64.NO_WRAP));item.put("siteUrl",siteUrl);out.put(item);count++;
-      }catch(Exception ignored){}
+      try(InputStream in=new java.io.FileInputStream(file)){
+       java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
+       while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024)break;bytes.write(buf,0,n);}
+       byte[] cachedData=bytes.toByteArray();if(cachedData.length==0)continue;
+       JSONObject item=new JSONObject();item.put("source","data:"+mime+";base64,"+Base64.encodeToString(cachedData,Base64.NO_WRAP));item.put("siteUrl",siteUrl);out.put(item);
+       count++;totalBytes+=cachedData.length;
+      }catch(Exception readError){backgroundLog("startup-cache-read-error","file="+file.getName()+" error="+readError.getClass().getSimpleName());}
      }
+     backgroundLog("startup-cache-loaded","count="+count+" bytes="+totalBytes+" elapsedMs="+(System.currentTimeMillis()-started));
      return out.toString();
-    }catch(Exception e){return "[]";}
+    }catch(Exception e){backgroundLog("startup-cache-error",e.getClass().getSimpleName()+":"+e.getMessage());return "[]";}
    }
    @JavascriptInterface public String getCachedSiteThumbnail(String pageUrl){
     try{
