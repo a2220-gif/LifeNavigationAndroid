@@ -10,8 +10,8 @@ android {
         applicationId 'com.a2220gif.lifenavigation'
         minSdk 23
         targetSdk 35
-        versionCode 11
-        versionName '1.10'
+        versionCode 13
+        versionName '1.7'
     }
 
     signingConfigs {
@@ -28,4 +28,9 @@ android {
             signingConfig signingConfigs.fixed
         }
     }
+}
+
+dependencies {
+    implementation 'com.google.mlkit:pose-detection:18.0.0-beta5'
+    implementation 'com.google.mlkit:face-detection:16.1.7'
 }

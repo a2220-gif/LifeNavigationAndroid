@@ -2,14 +2,15 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>生活导航</title>
 <style>
 :root{color-scheme:dark;--bg:#090f1d;--panel:#111c30;--text:#e8eefc;--muted:#9aabc7;--line:#263653;--blue:#4f8cff;--gold:#f4c66a;--radius:18px}
 *{box-sizing:border-box}html{font-family:system-ui,-apple-system,"Noto Sans",Arial,sans-serif;background:var(--bg);color:var(--text)}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#1b3765 0,transparent 48%),var(--bg);color:var(--text)}
+body{margin:0;min-height:100vh;background:transparent;color:var(--text)}body>header,body>nav,body>main{position:relative;z-index:1}
 button,input{font:inherit}button{cursor:pointer}
-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:16px 18px;background:rgba(9,15,29,.28);backdrop-filter:none;border-bottom:1px solid rgba(255,255,255,.12)}
-header h1{font-size:2.1rem;line-height:1.2;letter-spacing:.08em;margin:0;font-weight:900;text-shadow:0 2px 14px rgba(0,0,0,.6)}header h1:before{content:"✦";color:#8bb8ff;margin-right:12px;font-size:.88em}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:16px 22px;background:rgba(9,15,29,.94);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+header h1{font-size:1.25rem;letter-spacing:.04em;margin:0;font-weight:750}header h1:before{content:"✦";color:#76a8ff;margin-right:9px}
 header button{width:42px;height:42px;border:1px solid #3b5278;border-radius:14px;background:#172945;color:#dce9ff;font-size:1.1rem}
 nav{display:flex;gap:10px;padding:14px 16px 4px;max-width:900px;margin:auto;flex-wrap:wrap}#warehouseSection .warehouse-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px}#warehouseSection button{border:1px solid #3b5275;border-radius:10px;padding:10px 13px;background:#203553;color:#dce9ff;font-weight:650}#warehouseSection .primary{background:linear-gradient(135deg,#3979ee,#5b9bff);border:0}#warehouseSearch{width:100%;padding:12px;border:1px solid #344968;border-radius:12px;background:#0c1729;color:var(--text);margin-bottom:12px}#warehouseList{display:grid;gap:10px}.file-item{background:#1a2b46;border:1px solid #2b4162;border-radius:13px;padding:13px}.file-meta{color:var(--muted);font-size:.78rem;margin:5px 0 10px;overflow-wrap:anywhere}.file-actions{display:flex;gap:8px;flex-wrap:wrap}.file-actions button{padding:7px 10px;font-size:.8rem}.file-empty{padding:24px;text-align:center;color:var(--muted)}[data-theme="light"] #warehouseSearch{background:#f7f9fd;color:#1c2940;border-color:#d8e0ee}[data-theme="light"] .file-item{background:#f8faff;border-color:#dce5f3}[data-theme="light"] #warehouseSection button{background:#eaf1fc;color:#29466f;border-color:#d2def0}[data-theme="light"] #warehouseSection button.primary{background:linear-gradient(135deg,#3979ee,#5b9bff);color:white}
 nav button,.filterBtn{border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--muted);padding:11px 16px;font-weight:650}
@@ -21,21 +22,18 @@ form input,#searchInput{width:100%;padding:13px 14px;border:1px solid #344968;bo
 form input:focus,#searchInput:focus{border-color:var(--blue);box-shadow:0 0 0 3px #4f8cff22}
 form button,#exportBtn{border:0;border-radius:13px;padding:13px 16px;background:linear-gradient(135deg,#3979ee,#5b9bff);color:white;font-weight:700}
 #filterContainer{display:flex;gap:10px;margin-top:14px!important;flex-wrap:wrap}#exportBtn{background:#243a5b}#searchInput{margin:0 0 14px}
-#tableAll,#tableAdult,#tableNormal{width:100%;border:0;border-collapse:separate;border-spacing:0 9px;table-layout:auto}thead{display:none}
-tbody{display:grid;grid-template-columns:1fr;gap:10px}tbody tr{display:block;min-width:0;background:linear-gradient(145deg,#1a2b46,#142239);border:1px solid #2b4162;border-radius:15px;padding:13px;transition:border-color .18s,transform .18s}
-tbody tr:hover{border-color:#5b8fe5;transform:translateY(-1px)}td{display:block;padding:0;border:0;overflow-wrap:anywhere}
+#tableAdult,#tableNormal{width:100%;border:0;border-collapse:separate;border-spacing:0 9px;table-layout:auto}thead{display:none}
+tbody{display:grid;grid-template-columns:1fr;gap:10px}tbody tr{display:block;position:relative;overflow:hidden;min-width:0;background:linear-gradient(145deg,#1a2b46,#142239);border:1px solid #2b4162;border-radius:15px;padding:13px;transition:border-color .18s,transform .18s}
+tbody tr:hover{border-color:#5b8fe5;transform:translateY(-1px)}td{display:block;position:relative;isolation:isolate;padding:0;border:0;overflow-wrap:anywhere}td:before{content:"";position:absolute;inset:-13px;background:linear-gradient(90deg,rgba(8,14,25,.94),rgba(8,14,25,.70) 62%,rgba(8,14,25,.48));z-index:-1;pointer-events:none}
 .site-title{display:block;color:#edf4ff!important;font-weight:700;font-size:1rem;margin-bottom:5px}.site-url{display:block;color:#91a8cc!important;font-size:.78rem;overflow-wrap:anywhere;margin-bottom:10px}
+.site-live-frame{display:block;width:100%;height:300px;margin:10px 0 12px;border:1px solid #3b5275;border-radius:10px;background:#fff;}
 .site-actions{display:flex;gap:8px;flex-wrap:wrap}.site-actions button,.site-actions a{display:inline-flex;align-items:center;justify-content:center;border:1px solid #3b5275;border-radius:10px;padding:8px 11px;background:#203553;color:#dce9ff;text-decoration:none;font-size:.82rem;font-weight:650}
 .site-actions .favorite{color:var(--gold)}.site-actions .delBtn{background:#402332;border-color:#744050;color:#ffb5c0}
 .badge{display:inline-block;background:#354968;color:#c6d8f6;font-size:.7rem;padding:3px 8px;border-radius:20px;margin-left:7px}.badge.adult{background:#542b42;color:#ffb9d2}
 #photosSection>div:first-child{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap}
-.auto-preview{margin-top:12px;border:1px solid #314866;border-radius:12px;overflow:hidden;background:#0b1525}
-.auto-preview.preview-failed{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
-.auto-preview.preview-failed .preview-note{background:transparent!important;color:rgba(220,232,255,.72);padding:5px 2px}
 .preview-note{padding:8px 10px;color:var(--muted);font-size:.78rem}
-.auto-preview .previewFrame{display:block;width:100%;height:320px;border:0;background:#fff}
-#globalPreview{position:fixed;inset:0 0 auto;height:55vh;background:#101a2b;border-bottom:1px solid var(--line);display:none;flex-direction:column;padding:10px;z-index:99}
-#globalPreview .closeBtn{font-size:1.5rem;text-align:right;color:white}.previewFrame{flex:1;border:0}
+
+
 [data-theme="light"]{color-scheme:light;--bg:#f2f5fb;--panel:#fff;--text:#1c2940;--muted:#64748b;--line:#d8e0ee}
 body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 0,transparent 48%),#f2f5fb;color:#1c2940}
 [data-theme="light"] header{background:rgba(245,248,255,.94)}
@@ -50,275 +48,119 @@ body[data-theme="light"]{background:radial-gradient(ellipse at 50% -20%,#dce9ff 
 [data-theme="light"] .site-actions .delBtn{background:#fff0f2;color:#a52d43;border-color:#f0cbd2}
 @media(min-width:600px){main{padding:20px 22px 44px}form{grid-template-columns:1fr 1fr auto;align-items:end}form label:nth-child(3){display:none}tbody{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding-left:max(22px,calc((100vw - 860px)/2));padding-right:max(22px,calc((100vw - 860px)/2))}}
 
-/* Windows desktop: use the full available window width */
-html,body{width:100%;min-width:0;min-height:100%;margin:0}
-nav{width:100%;max-width:none;margin:0;padding:18px clamp(20px,2.2vw,42px) 6px;gap:12px}
-main{width:100%;max-width:none;margin:0;padding:18px clamp(20px,2.2vw,42px) 48px}
-header{padding:14px clamp(20px,2.2vw,42px)}
-#listBox,#warehouseSection{width:100%;margin:12px 0 18px}
-#photosSection>div:first-child{gap:12px}
-#tableAdult,#tableNormal{width:100%}
-tbody{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
-tbody tr{padding:16px}
-.auto-preview .previewFrame{height:clamp(320px,42vh,560px)}
-#warehouseList{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
-@media(min-width:1200px){tbody{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:700px){nav,main,header{padding-left:14px;padding-right:14px}}
-
-
-#dynamicBackground{position:fixed;inset:0;z-index:0;background:#090f1d center center/cover no-repeat;pointer-events:none;transition:background-image .5s ease}
-#dynamicBackground:after{content:"";position:absolute;inset:0;background:rgba(5,10,20,.015)}
-body{position:relative;isolation:isolate;background:transparent!important}
-header,nav,main{position:relative;z-index:1}
-@media(max-width:700px){#dynamicBackground{background-position:center center;background-size:cover}}
-@media(min-width:701px){#dynamicBackground{background-position:center center;background-size:cover}}
-.card{background:rgba(10,18,32,.20)!important;backdrop-filter:none}
-tbody tr{background:rgba(10,18,32,.20)!important}
-.auto-preview{background:rgba(11,21,37,.18)!important}
-
-
-/* Header menu and bilingual interface */
-header{position:sticky;}
-.header-actions{display:flex;align-items:center;gap:9px;}
-#menuToggle{font-size:1.55rem;font-weight:800;line-height:1;letter-spacing:-.08em;}
-.app-menu{position:absolute;right:18px;top:calc(100% + 8px);z-index:120;min-width:230px;padding:12px;border:1px solid #3b5278;border-radius:16px;background:rgba(13,25,44,.97);box-shadow:0 16px 40px #0008;backdrop-filter:blur(12px);}
-.app-menu[hidden]{display:none!important;}
-.menu-heading{padding:5px 8px 9px;color:#9aabc7;font-size:.8rem;font-weight:800;}
-.menu-item{display:block;width:100%;margin:4px 0;padding:11px 12px;border:1px solid #344968;border-radius:11px;background:#1b304e;color:#e8eefc;text-align:left;font-weight:700;}
-.menu-item.selected{border-color:#5b9bff;background:#294a78;}
-.menu-divider{height:1px;margin:9px 2px;background:#344968;}
-.language-options{display:flex;gap:8px;}
-.language-options .menu-item{width:50%;text-align:center;}
-[data-theme="light"] .app-menu{background:rgba(248,250,255,.98);border-color:#d8e0ee;}
-[data-theme="light"] .menu-heading{color:#64748b;}
-[data-theme="light"] .menu-item{background:#eaf1fc;color:#29466f;border-color:#d2def0;}
-[data-theme="light"] .menu-item.selected{background:#3979ee;color:#fff;border-color:#3979ee;}
-
-#backgroundRating{position:fixed;right:18px;bottom:22px;z-index:15;display:none;gap:10px;align-items:center;padding:7px 9px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(8,14,25,.38);backdrop-filter:blur(5px)}
-#backgroundRating button{width:46px;height:42px;border:1px solid rgba(255,255,255,.24);border-radius:999px;background:rgba(20,32,52,.62);color:white;font-size:1.45rem;line-height:1}
-#backgroundRating button.chosen{background:rgba(62,105,170,.9);border-color:#9fc3ff;transform:scale(1.06)}
-body{touch-action:pan-y pinch-zoom}
-
-/* Clear visual hierarchy for the three main areas */
-header{
-  min-height:76px;
-  padding-top:14px;
-  padding-bottom:14px;
-  background:linear-gradient(100deg,rgba(8,15,30,.84),rgba(17,31,54,.72));
-  border-bottom:1px solid rgba(151,185,255,.28);
-  box-shadow:0 8px 28px rgba(0,0,0,.18);
+/* 1.7 desktop adaptation: retain the original visual system with a wider workspace */
+@media(min-width:900px){
+  main{max-width:1180px;padding-left:24px;padding-right:24px}
+  nav{max-width:1180px;padding-left:24px;padding-right:24px}
+  tbody{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 }
-header h1{
-  font-size:clamp(1.9rem,5vw,2.55rem);
-  font-weight:950;
-  letter-spacing:.11em;
-  color:#f7faff;
-  text-shadow:0 3px 18px rgba(0,0,0,.72),0 0 22px rgba(87,145,255,.24);
-}
-header h1:before{color:#8fc0ff;text-shadow:0 0 14px rgba(91,156,255,.75)}
-nav{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:14px;
-  max-width:1100px;
-  padding:18px 16px 8px;
-}
-nav button{
-  min-width:0;
-  min-height:88px;
-  padding:12px 10px;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  gap:5px;
-  border:1px solid rgba(177,198,231,.38);
-  border-radius:19px;
-  background:linear-gradient(145deg,rgba(20,34,57,.92),rgba(10,20,36,.88));
-  color:#e8efff;
-  font-size:1.12rem;
-  font-weight:900;
-  letter-spacing:.08em;
-  text-shadow:0 2px 8px rgba(0,0,0,.55);
-  box-shadow:0 8px 22px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.08);
-  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
-}
-nav button:before{
-  display:block;
-  font-size:1.55rem;
-  line-height:1.05;
-  font-weight:700;
-  letter-spacing:0;
-}
-nav button#tab-photos:before{content:"▧";color:#ff9bc4;text-shadow:0 0 15px rgba(255,105,170,.55)}
-nav button#tab-warehouse:before{content:"▤";color:#76e3d0;text-shadow:0 0 15px rgba(70,220,190,.45)}
-nav button#tab-photos.active{
-  color:#fff;
-  border-color:rgba(255,139,190,.9);
-  background:linear-gradient(135deg,rgba(145,40,91,.96),rgba(83,31,77,.96));
-  box-shadow:0 10px 28px rgba(180,45,111,.28),inset 0 1px rgba(255,255,255,.18);
-}
-nav button#tab-warehouse.active{
-  color:#fff;
-  border-color:rgba(101,230,208,.9);
-  background:linear-gradient(135deg,rgba(20,112,111,.97),rgba(24,66,91,.97));
-  box-shadow:0 10px 28px rgba(25,174,160,.25),inset 0 1px rgba(255,255,255,.18);
-}
-nav button:active{transform:scale(.98)}
-#listBox,#warehouseSection{
-  border-radius:22px;
-  border:1px solid rgba(160,190,235,.34);
-  box-shadow:0 16px 38px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.07);
-}
-#photosSection>div:first-child .filterBtn{
-  min-height:46px;
-  padding:11px 17px;
-  font-size:.98rem;
-  font-weight:850;
-  letter-spacing:.04em;
-  border-radius:13px;
-}
-#photosSection>div:first-child .filterBtn.active{
-  background:linear-gradient(135deg,#c04483,#7c3d91);
-  border-color:rgba(255,180,218,.65);
-  box-shadow:0 7px 20px rgba(190,55,130,.28);
-}
-#warehouseSection>h2{
-  font-size:1.55rem!important;
-  font-weight:950;
-  letter-spacing:.08em;
-  color:#91f0dc;
-  padding:4px 0 10px 13px;
-  border-left:5px solid #49cbb7;
-  text-shadow:0 2px 12px rgba(0,0,0,.45);
-}
-#warehouseSection .primary{
-  min-height:46px;
-  padding:11px 18px;
-  font-size:1rem;
-  font-weight:850;
-  background:linear-gradient(135deg,#168f88,#286f9d)!important;
-  box-shadow:0 7px 18px rgba(22,143,136,.25);
-}
-[data-theme="light"] header{background:rgba(238,244,255,.96);border-bottom-color:#c9d8ef}
-[data-theme="light"] header h1{color:#1e3151;text-shadow:0 2px 8px rgba(40,70,120,.16)}
-[data-theme="light"] nav button{background:linear-gradient(145deg,#fff,#edf3ff);color:#263b5c;border-color:#cbd8eb;text-shadow:none}
-[data-theme="light"] nav button#tab-photos.active{background:linear-gradient(135deg,#d85c99,#9253a6);color:#fff;border-color:#d85c99}
-[data-theme="light"] nav button#tab-warehouse.active{background:linear-gradient(135deg,#20a99d,#347ca8);color:#fff;border-color:#20a99d}
-[data-theme="light"] #warehouseSection>h2{color:#167e78;text-shadow:none}
-@media(max-width:420px){
-  nav{gap:10px;padding-left:12px;padding-right:12px}
-  nav button{min-height:80px;font-size:1rem;border-radius:16px}
-  header h1{font-size:1.8rem;letter-spacing:.08em}
+@media(min-width:1400px){
+  main,nav{max-width:1360px}
+  tbody{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 
+#globalBackground{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:var(--bg)}
+#globalBackground img{width:100%;height:100%;object-fit:cover;display:block;opacity:.48}
+#globalBackground:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,20,.55),rgba(5,10,20,.43) 55%,rgba(5,10,20,.68))}
+.card{background:rgba(17,28,48,.68)!important;backdrop-filter:blur(5px)}
+tbody tr{background:rgba(22,36,59,.62)!important;backdrop-filter:blur(4px)}
+#bgFeedback{position:fixed;z-index:50;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:28px;pointer-events:none}
+#bgFeedback button{pointer-events:auto;min-width:54px;height:48px;padding:0 14px;border:1px solid #ffffff55;border-radius:24px;background:rgba(12,20,35,.82);backdrop-filter:blur(12px);font-size:24px;box-shadow:0 5px 20px #0006}#bgFeedback #bgNext{font-size:14px;font-weight:700;color:#fff}
+#bgFeedback button:active{transform:scale(.94)}
+[data-theme="light"] #globalBackground:after{background:rgba(245,248,255,.48)}
+[data-theme="light"] .card{background:rgba(255,255,255,.72)!important}
 
-/* 置中放大标题、刘海屏安全区与底部评分按钮 */
-@viewport{viewport-fit:cover}
-header{
-  position:sticky;
-  top:0;
-  min-height:calc(92px + env(safe-area-inset-top, 0px));
-  padding-top:calc(18px + env(safe-area-inset-top, 0px));
-  padding-bottom:16px;
-  justify-content:center;
+
+/* Background visibility: let the global photo remain visible through site cards. */
+#globalBackground img{opacity:.82}
+#globalBackground:after{background:linear-gradient(180deg,rgba(5,10,20,.18),rgba(5,10,20,.12) 55%,rgba(5,10,20,.24))}
+#listBox.card{background:rgba(10,16,28,.10)!important;border-color:rgba(255,255,255,.16);box-shadow:none;backdrop-filter:none}
+tbody tr{background:rgba(12,20,35,.16)!important;border-color:rgba(255,255,255,.22);backdrop-filter:blur(2px)}
+td:before{background:linear-gradient(90deg,rgba(8,14,25,.24),rgba(8,14,25,.12) 62%,rgba(8,14,25,.05))}
+.site-title{text-shadow:0 1px 4px rgba(0,0,0,.85)}
+.site-url{text-shadow:0 1px 4px rgba(0,0,0,.9)}
+.site-actions button,.site-actions a{background:rgba(20,38,62,.72)}
+[data-theme="light"] #globalBackground:after{background:rgba(245,248,255,.16)}
+[data-theme="light"] #listBox.card{background:rgba(255,255,255,.10)!important;border-color:rgba(255,255,255,.28)}
+[data-theme="light"] tbody tr{background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.35)}
+[data-theme="light"] td:before{background:linear-gradient(90deg,rgba(255,255,255,.20),rgba(255,255,255,.10) 62%,rgba(255,255,255,.04))}
+[data-theme="light"] .site-title,[data-theme="light"] .site-url{text-shadow:0 1px 3px rgba(255,255,255,.85)}
+
+
+/* 2026-12-18: prioritize the global background; make app chrome translucent. */
+html,body{background:transparent!important}
+#globalBackground{z-index:0;background:transparent!important}
+#globalBackground img{opacity:1!important}
+#globalBackground:after{background:rgba(4,9,18,.04)!important}
+header{background:rgba(8,14,25,.10)!important;border-bottom-color:rgba(255,255,255,.16)!important;backdrop-filter:blur(3px)}
+nav{background:transparent!important}
+main{background:transparent!important}
+#listBox.card,#warehouseSection.card,#formBox.card,.card{
+  background:rgba(9,16,29,.10)!important;
+  border-color:rgba(255,255,255,.20)!important;
+  box-shadow:0 5px 20px rgba(0,0,0,.08)!important;
+  backdrop-filter:blur(2px)!important
 }
-header h1{
-  position:absolute;
-  left:50%;
-  top:calc(50% + env(safe-area-inset-top, 0px)/2);
-  transform:translate(-50%,-50%);
-  width:max-content;
-  max-width:calc(100% - 150px);
-  white-space:nowrap;
-  text-align:center;
-  font-size:clamp(2.1rem,7.2vw,3.1rem);
-  letter-spacing:.12em;
-  line-height:1.18;
+tbody tr{
+  background:rgba(8,15,28,.09)!important;
+  border-color:rgba(255,255,255,.24)!important;
+  backdrop-filter:blur(1px)!important
 }
-.header-actions{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:2}
-#backgroundRating{
-  left:50%;
-  right:auto;
-  bottom:calc(18px + env(safe-area-inset-bottom, 0px));
-  transform:translateX(-50%);
-  gap:20px;
-  padding:10px 18px;
-  border-radius:999px;
-  background:rgba(5,10,20,.62);
-  border:1px solid rgba(255,255,255,.38);
-  box-shadow:0 8px 28px rgba(0,0,0,.32);
+td:before{background:rgba(5,10,19,.08)!important}
+form input,#searchInput,#warehouseSearch{
+  background:rgba(8,15,28,.16)!important;
+  border-color:rgba(255,255,255,.28)!important;
+  backdrop-filter:blur(2px)
 }
-#backgroundRating button{
-  width:68px;
-  height:64px;
-  font-size:2.15rem;
-  border-radius:50%;
-  background:rgba(30,45,70,.78);
+nav button,.filterBtn,.site-actions button,.site-actions a,
+header button,#warehouseSection button{
+  background:rgba(15,28,48,.22)!important;
+  border-color:rgba(255,255,255,.28)!important;
+  backdrop-filter:blur(3px)
 }
-#backgroundRating button.chosen{transform:scale(1.12)}
-@media(max-width:420px){
-  header{min-height:calc(88px + env(safe-area-inset-top, 0px));padding-left:8px;padding-right:8px}
-  header h1{font-size:clamp(1.95rem,8vw,2.45rem);max-width:calc(100% - 112px);letter-spacing:.08em}
-  .header-actions{right:9px;gap:6px}
-  #backgroundRating{gap:18px;padding:9px 16px}
-  #backgroundRating button{width:64px;height:60px;font-size:2rem}
+nav button.active,.filterBtn.active,form button,#exportBtn,#warehouseSection button.primary{
+  background:rgba(45,105,205,.48)!important;
+  border-color:rgba(255,255,255,.32)!important
 }
-#refreshToggle{font-size:1.25rem;font-weight:800}
-/* Background-first presentation: keep the photograph visible behind the interface. */
-header{background:rgba(7,13,24,.14)!important;backdrop-filter:none!important}
-nav button{background:rgba(12,23,40,.28)!important;box-shadow:0 4px 12px rgba(0,0,0,.08)!important}
-nav button#tab-photos.active{background:rgba(126,43,83,.42)!important}
-nav button#tab-warehouse.active{background:rgba(20,105,102,.42)!important}
-.card,#listBox,#warehouseSection,tbody tr{background:rgba(8,15,28,.14)!important;box-shadow:0 5px 16px rgba(0,0,0,.08)!important}
-#photosSection>div:first-child .filterBtn{background:rgba(18,31,52,.34)!important}
-#photosSection>div:first-child .filterBtn.active{background:rgba(145,40,91,.48)!important}
-.auto-preview{background:rgba(8,15,28,.08)!important}
-.auto-preview.preview-failed{background:transparent!important;border-color:transparent!important}
-.auto-preview .preview-note{background:rgba(5,10,20,.18);color:rgba(245,248,255,.82);text-shadow:0 1px 4px #000}
-[data-theme="light"] header{background:rgba(238,244,255,.16)!important}
-[data-theme="light"] nav button{background:rgba(245,248,255,.32)!important}
-[data-theme="light"] .card,[data-theme="light"] #listBox,[data-theme="light"] #warehouseSection,[data-theme="light"] tbody tr{background:rgba(248,250,255,.18)!important}
-/* Stronger background visibility */
-#dynamicBackground:after{background:rgba(5,10,20,0)!important}
-header{background:rgba(7,13,24,.08)!important;backdrop-filter:none!important;border-bottom-color:rgba(255,255,255,.06)!important}
-nav button{background:rgba(12,23,40,.12)!important;box-shadow:none!important;backdrop-filter:none!important}
-nav button.active{background:rgba(45,92,160,.30)!important;box-shadow:none!important}
-.card,#listBox,#warehouseSection,tbody tr{background:rgba(8,15,28,.07)!important;backdrop-filter:none!important;box-shadow:none!important;border-color:rgba(220,235,255,.18)!important}
-.site-actions button,.site-actions a{background:rgba(20,36,58,.22)!important;border-color:rgba(210,230,255,.20)!important}
-.auto-preview{background:rgba(8,15,28,.04)!important}
-.auto-preview.preview-failed{background:transparent!important;border-color:transparent!important}
-[data-theme="light"] .card,[data-theme="light"] #listBox,[data-theme="light"] #warehouseSection,[data-theme="light"] tbody tr{background:rgba(248,250,255,.08)!important}
+.file-item{background:rgba(12,22,39,.16)!important;border-color:rgba(255,255,255,.22)!important;backdrop-filter:blur(2px)}
+.site-live-frame{background:rgba(255,255,255,.92)}
+.site-title,.site-url{ text-shadow:0 1px 4px rgba(0,0,0,.82)!important }
+#bgFeedback button{background:rgba(10,18,32,.24)!important;backdrop-filter:blur(3px)}
+[data-theme="light"] body{background:transparent!important}
+[data-theme="light"] header{background:rgba(245,248,255,.10)!important;border-bottom-color:rgba(255,255,255,.30)!important}
+[data-theme="light"] #globalBackground:after{background:rgba(245,248,255,.035)!important}
+[data-theme="light"] #listBox.card,[data-theme="light"] #warehouseSection.card,
+[data-theme="light"] #formBox.card,[data-theme="light"] .card{
+  background:rgba(255,255,255,.10)!important;border-color:rgba(255,255,255,.32)!important;
+  box-shadow:0 5px 20px rgba(30,50,80,.06)!important
+}
+[data-theme="light"] tbody tr{background:rgba(255,255,255,.10)!important;border-color:rgba(255,255,255,.36)!important}
+[data-theme="light"] td:before{background:rgba(255,255,255,.05)!important}
+[data-theme="light"] form input,[data-theme="light"] #searchInput,[data-theme="light"] #warehouseSearch{
+  background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.42)!important;color:#17243a!important
+}
+[data-theme="light"] nav button,[data-theme="light"] .filterBtn,
+[data-theme="light"] .site-actions button,[data-theme="light"] .site-actions a,
+[data-theme="light"] header button,[data-theme="light"] #warehouseSection button{
+  background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.40)!important;color:#203653!important
+}
+[data-theme="light"] nav button.active,[data-theme="light"] .filterBtn.active,
+[data-theme="light"] form button,[data-theme="light"] #warehouseSection button.primary{
+  background:rgba(55,120,220,.48)!important;color:white!important
+}
+[data-theme="light"] .file-item{background:rgba(255,255,255,.14)!important;border-color:rgba(255,255,255,.34)!important}
+[data-theme="light"] .site-title,[data-theme="light"] .site-url{
+  text-shadow:0 1px 4px rgba(255,255,255,.72)!important
+}
+
 </style>
 </head>
 <body data-theme="dark">
-<div id="dynamicBackground" aria-hidden="true"></div>
-<div id="backgroundRating" aria-label="背景图片偏好"><button id="backgroundLike" type="button" title="喜欢这张背景图" aria-label="喜欢">❤️</button><button id="backgroundDislike" type="button" title="不喜欢这张背景图" aria-label="不喜欢">💔</button></div>
+<div id="globalBackground"><img id="globalBackgroundImage" alt=""></div>
 <header>
   <h1>生活导航</h1>
-  <div class="header-actions">
-    <button id="themeToggle" aria-label="切换主题">🌙</button>
-    <button id="refreshToggle" type="button" aria-label="刷新" title="刷新">↻</button>
-    <button id="menuToggle" aria-label="打开菜单" aria-expanded="false">☰</button>
-  </div>
-  <div id="appMenu" class="app-menu" hidden>
-    <div class="menu-heading" data-menu-label="settings">设置</div>
-    <button id="privateSyncOpen" class="menu-item" type="button">私人数据同步 / Private Sync</button>
-    <button id="imageCacheToggle" class="menu-item" type="button">图片缓存：开启</button>
-    <button id="imageCacheAction" class="menu-item" type="button">导出图片缓存</button>
-    <div class="menu-divider"></div>
-    <div class="menu-heading" data-menu-label="language">语言 / Language</div>
-    <div class="language-options">
-      <button id="langZh" class="menu-item language-button" type="button">简体中文</button>
-      <button id="langEn" class="menu-item language-button" type="button">English</button>
-    </div>
-  </div>
+  <button id="themeToggle">🌙</button>
 </header>
-<div id="globalPreview" style="display:none;">
-  <div class="closeBtn" onclick="document.getElementById('globalPreview').style.display='none'">×</div>
-  <div class="url" id="previewUrl"></div>
-  <iframe class="previewFrame" id="previewFrame" src="about:blank" style="width:100%; height:200px; border:none;"></iframe>
-</div>
 <nav>
   <button id="tab-photos">私房写真</button>
   <button id="tab-warehouse">数据仓库</button>
@@ -326,8 +168,8 @@ nav button.active{background:rgba(45,92,160,.30)!important;box-shadow:none!impor
 <main>
   <!-- 列表卡片 -->
   <div id="listBox" class="card">
-    <input id="searchInput" type="search" placeholder="搜索写真网站名称或网址…">
-    <!-- 私房写真 -->
+    <input id="searchInput" type="search" placeholder="搜索网站名称或网址…">
+<!-- 私房写真 -->
     <div id="photosSection" style="display:none;">
       <!-- 过滤按钮组 -->
       <div style="display:flex;gap:1rem;margin-bottom:1rem;">
@@ -350,12 +192,12 @@ nav button.active{background:rgba(45,92,160,.30)!important;box-shadow:none!impor
       </div>
       <!-- 成人站点表格（默认可见） -->
       <table id="tableAdult" style="display:block;">
-        <thead><tr><th>链接 / 预览</th></tr></thead>
+        <thead><tr><th>网站链接</th></tr></thead>
         <tbody id="tbodyAdult"></tbody>
       </table>
       <!-- 正常站点表格（默认隐藏） -->
       <table id="tableNormal" style="display:none;">
-        <thead><tr><th>链接 / 预览</th></tr></thead>
+        <thead><tr><th>网站链接</th></tr></thead>
         <tbody id="tbodyNormal"></tbody>
       </table>
     </div>
@@ -368,16 +210,9 @@ nav button.active{background:rgba(45,92,160,.30)!important;box-shadow:none!impor
     <input id="warehouseSearch" type="search" placeholder="搜索文件名称…">
     <div id="warehouseList"><div class="file-empty">还没有保存文件，点击“添加文件”开始。</div></div>
   </section>
-<section id="privateSyncPanel" class="card" style="display:none;position:relative;z-index:30;margin:12px auto;max-width:900px;">
-  <h2 style="margin:0 0 10px;">私人数据同步</h2>
-  <p style="font-size:.85rem;color:var(--muted);">连接 Windows 私人服务器。先在两台设备登录同一个 Tailscale 账号，并保持 Windows 电脑开机。</p>
-  <label style="display:block;margin:10px 0 6px;">服务器地址</label><input id="syncServerUrl" placeholder="http://100.x.x.x:8765" style="width:100%;padding:12px;border-radius:10px;">
-  <label style="display:block;margin:10px 0 6px;">同步密钥</label><input id="syncServerToken" type="password" placeholder="粘贴 Windows 端显示的密钥" style="width:100%;padding:12px;border-radius:10px;">
-  <div class="warehouse-toolbar" style="margin-top:12px;"><button id="syncSaveConfig" type="button">保存连接</button><button id="syncNow" class="primary" type="button">立即同步</button><button id="syncClose" type="button">关闭</button></div>
-  <div id="syncStatus" style="font-size:.85rem;color:var(--muted);overflow-wrap:anywhere;">尚未连接</div>
-  <div id="desktopServerInfo" style="font-size:.82rem;color:var(--muted);overflow-wrap:anywhere;margin-top:8px;"></div>
- </section>
 </main>
+<div id="bgFeedback"><button id="bgLike" type="button" aria-label="喜欢这张背景">❤️</button><button id="bgNext" type="button" aria-label="切换背景">换图</button><button id="bgDislike" type="button" aria-label="不喜欢这张背景">💔</button></div><div id="bgSwitchStatus" role="status"></div>
+<style id="bg-double-click-fix">#bgFeedback{gap:16px!important}#bgSwitchStatus{position:fixed;z-index:60;left:50%;bottom:calc(72px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 14px;border-radius:18px;background:rgba(8,15,28,.82);color:#fff;font-size:13px;opacity:0;pointer-events:none;transition:opacity .15s}#bgSwitchStatus.show{opacity:1}</style>
 <script>
 /* ===================== 数据 ===================== */
 const defaultData=[
@@ -427,189 +262,84 @@ const defaultData=[
   ["Flickr","https://www.flickr.com/","normal"],
   ["Coser Wiki Hub","https://coserwikihub.com/en/sources/","normal"]
 ];
-const importedSiteSeeds=[["ChatGPT对话","https://chatgpt.com/c/6b22dc03-aa90-83ee-a07a-ad2af0ede05d"],["CoserMCN","https://cosermcn.com/?utm_source=chatgpt.com"],["CosersLove","https://coserslove.com/en?utm_source=chatgpt.com"],["Cosluna","https://www.cosluna.com/zh/albums/tie-shou-jiao-shou-no032-ba-mu-ya-zi-he-guang-zhe/"],["PixiBB Sexy","https://sexy.pixibb.com/home1/"],["Trrup","https://trrup.ssuu.uk/"],["GalleryEpic","https://galleryepic.com/zh"],["GirlPH","https://girlph.com/?utm_source=chatgpt.com"],["XXCosplay","https://xxcosplay.com/albums/yueer-yueer-traditional-shoji-room-gravure"],["Hanboji","https://www.hanboji.com/patreon/lovemeyou"],["KGravure","https://kgravure.vip/en/sets/mina-artgravia-vol463-set02/"],["KGravure","https://kgravure.vip/en/"],["SEOUL 夜遊び","https://www.seoul-yoasobi.jp/adult-photo-books/foamgirl-1839309?utm_source=chatgpt.com"],["SEOUL 夜遊び","https://www.seoul-yoasobi.jp/adult-photo-books/foamgirl-1839310?utm_source=chatgpt.com"],["AsianPink","https://asianpink.net/min-harin-vol-09-shes-a-cyborg-my-girlfriend/"],["CosplayScan","https://cosplayscan.asia/"],["Everia Club","https://www.everiaclub.com/kk87037bSon%20Yeeun%20%EC%86%90%EC%98%88%EC%9D%80%20%E2%80%93%20PhotoBook%20%E3%80%8CSummer%20Vacation%E3%80%8D"],["PornVerdict","https://pornverdict.com/site-reviews/asiaontop/?utm_source=chatgpt.com"],["Cosluna","https://www.cosluna.com/zh/?utm_source=chatgpt.com"],["18Cosplay","https://18cosplay.com/zh?utm_source=chatgpt.com"],["Xospic","https://xospic.com/page/8"],["NekoCosplay","https://nekocosplay.net/post/nun-32"],["NSHens","https://nshens.com/web/tag/cosplay?utm_source=chatgpt.com"],["NSHens","https://nshens.com/web/"],["Ososedki","https://ososedki.com/photos/-10000001_10016801"],["Kiutaku","https://kiutaku.com/?utm_source=chatgpt.com"],["CosWives","https://coswives.com/post/lilim-azra-azra-fern-sousou-no-frieren"],["Xiaohun5","https://www.xiaohun5.com/ahab-wilhelmina/"],["Xiutuws","https://www.xiutuws.com/content/12/ai-enhanced-rlwndud-temptation-of-an-angel.html"],["BuonDua","https://buondua.net/?utm_source=chatgpt.com"],["Mitaobb","https://www.mitaobb01.com/tools/heji/"],["Photo Gallery Chi Steel","https://photo-gallery-chi-steel.vercel.app/?utm_source=chatgpt.com#home"],["ShyPetal","https://www.shypetal.com/ko/albums/chuchumagic-no039-hyacinthia/"],["NekoCosplay","https://nekocosplay.net/post/taxi"],["CosersLove","https://coserslove.com/?utm_source=chatgpt.com"],["Bili-Fun","https://www.bili-fun.com/video/95345"],["GirlPH Korea","https://girlph.com/category/korea"],["OurDreamland AI","https://ourdreamland.ai/create?clickid=6b20217bfe5288029ccb1e3d&tracker=rt&ref=TSM&source=japanese-nsfw&gender=female"],["Xinor","https://xinor.cc/lp/fast"],["XVPNGo","https://xvpngo.com/"],["EatCells","https://eatcells.com/land/?token=ba98fddd37e37950364cd8f504a7bec9"],["MissKon","https://misskon.us/albums/slave-girl-7bdbcf46"],["Cosplay3X","https://cosplay3x.com/pyoncos-%e3%83%94%e3%82%aa%e3%83%b3-cosplay-porn-hsin-wuthering-waves-video-and-photos-18/"],["LoveCutes","https://www.lovecutes.com/article/32218/page/9/"],["XAsiat","https://www.xasiat.com/albums/categories/cosplay/?utm_source=chatgpt.com"],["BuonDua","https://buondua.com/tag/cosplay-10688?utm_source=chatgpt.com"],["Mitaku","https://mitaku.net/category/ero-cosplay/?utm_source=chatgpt.com"],["FoamGirl","https://foamgirl.net/cosplay?utm_source=chatgpt.com"],["Stripchat","https://zh.stripchat.com/Alyssa-8?abTest=gototheroom_adsrankChpD20261112&abTestVariant=gototheroom_adsrankChpD20261112_ar1GE_13&campaignType=smartpop&modelId=223235360&modelName=Alyssa-8&noc=1&p1=5840404&smartpopBucketId=42&sound=off&sourceId=5840404_5682416_HKG"],["Kiutaku Hot","https://kiutaku.com/hot"],["MissKon","https://misskon.com/tag/cosplay/?utm_source=chatgpt.com"],["WNACG","https://www.wnacg.com/albums-index-page-2-cate-3.html"],["MissKon","https://misskon.com/123752-cos-saizneko-tong-yan-ju-ru-fu-li-ji-zuo-pin-he-02-396-photos-57-videos/"],["Everia Club","https://everia.club/?utm_source=chatgpt.com"],["Animicos","https://animicos.com/?utm_source=chatgpt.com"],["Xiurenlu","https://www.xiurenlu.com/works/"],["Aimeizz","https://www.aimeizz.com/xztj/20261211_1898.html"],["NekoCosplay","https://nekocosplay.net/post/yuuki-asuna-battle"],["PixiBB Sexy","https://sexy.pixibb.com/xiuren-no-2577-lu-xuan-xuan-77-photos/7/"],["CosplayScan","https://cosplayscan.asia/album/5725"],["NekoCosplay","https://nekocosplay.net/post/summer-kimono"],["CoserMCN Rank","https://cosermcn.com/rank/"],["Kaizty","https://www.kaizty.com/category/%E3%80%8A%20%E7%A7%81%E6%88%BF%E5%86%99%E7%9C%9F%20%E3%80%8B?m=1"],["Taotu","https://taotu.org/m/tag/%E7%A7%81%E6%88%BF/"],["Taotu","https://taotu.org/m/cosplay/nekokoyoshi/00028-%e7%88%86%e6%9c%ba%e5%b0%91%e5%a5%b3%e5%96%b5%e5%b0%8f%e5%90%89-no-026-%e8%b6%85%e5%90%88%e9%87%91%e5%92%b8%e9%b1%bc%e5%a4%96%e9%aa%a8%e9%aa%bc%e8%a3%85%e7%94%b2/"],["Taotu","https://taotu.org/m/hot-girls/00003-%e8%8d%89%e8%8e%93%e5%91%b3%e7%9a%84%e8%bd%af%e7%b3%96%e5%91%80-%e5%90%88%e9%9b%86/"],["Cool18","https://www.cool18.com/site/index.php?app=forum&act=view&tid=42510"],["XPomelo","https://xpomelo.com/category/bimilstory"],["NoodleMagazine","https://noodlemagazine.com/watch/-63650022_456240589"],["JLiji","https://www.jliji.com/set/26222?lang=en"],["MissKon","https://misskon.com/123760-xo-son-ye-eun-yeeun-private-high-public-66-photos/"],["CosplayTele","https://cosplaytele.com/"],["5LxTV","https://5lxtv.com/latest"],["AsianBabyHome","https://asianbabyhome.eu.cc/xiuren-no10309-baixiaodie/"],["5721004","https://5721004.xyz/s2/"]];
-const SITE_DATA_IMPORT_VERSION='20261218-v4';
 let sites=loadData();
 
 /* ===================== 本地存储 ===================== */
-function normalizeSiteUrl(value){
- try{
-  const u=new URL(value.trim());u.hostname=u.hostname.toLowerCase().replace(/^www\./,'');u.hash='';
-  const tracking=['gclid','fbclid','dclid','ref','referrer','source','clickid','tracker','campaigntype','modelid','modelname','noc','p1','sound','sourceid','smartpopbucketid','abtest','abtestvariant'];
-  [...u.searchParams.keys()].forEach(key=>{const k=key.toLowerCase();if(k.startsWith('utm_')||tracking.includes(k))u.searchParams.delete(key);});
-  u.searchParams.sort();
-  while(u.pathname.length>1&&u.pathname.endsWith('/'))u.pathname=u.pathname.slice(0,-1);
-  let result=u.toString();if(!u.search&&result.endsWith('/'))result=result.slice(0,-1);return result;
- }catch(e){
-  let result=value.trim().toLowerCase().replaceAll(' ','');
-  while(result.endsWith('/'))result=result.slice(0,-1);
-  return result;
- }
-}
-function classifySiteCategory(name,url){
- const value=(String(name||'')+' '+String(url||'')).toLowerCase();
- const normalDomains=['cosermcn.com','animicos.com','photo-gallery-chi-steel.vercel.app','chatgpt.com'];
- if(normalDomains.some(d=>value.includes(d)))return 'normal';
- return 'adult';
-}
-function removeDuplicateSites(rows){
- const seen=new Set();
- return rows.filter(row=>{
-  if(!Array.isArray(row)||row.length<2)return false;
-  const key=normalizeSiteUrl(String(row[1]||''));
-  if(!key||seen.has(key))return false;
-  seen.add(key);return true;
- });
-}
-function normalizeSiteRows(rows){
- return rows.filter(row=>Array.isArray(row)&&row.length>=2).map(row=>{
-  const name=String(row[0]??'').trim(),url=String(row[1]??'').trim();
-  if(!name||!url)return null;
-  const savedCategory=String(row[2]??'').trim().toLowerCase();
-  let category;
-  if(['normal','cos写真'].includes(savedCategory))category='normal';
-  else if(['adult','cos写真18+','18+'].includes(savedCategory))category='adult';
-  else category=classifySiteCategory(name,url);
-  return [name,url,category];
- }).filter(Boolean);
-}
-function siteSeedRows(){
- const imported=importedSiteSeeds.map(([name,url])=>[name,url,classifySiteCategory(name,url)]);
- return normalizeSiteRows([...defaultData,...imported]);
-}
 function loadData(){
- const stored=localStorage.getItem('siteData');
- let rows=[];
- if(stored!==null){
-  try{
-   const parsed=JSON.parse(stored);
-   if(Array.isArray(parsed))rows=normalizeSiteRows(parsed);
-   else localStorage.setItem('siteDataCorruptBackup',stored);
-  }catch(e){
-   localStorage.setItem('siteDataCorruptBackup',stored);
-   console.warn('存储内容错误，已保留损坏数据副本并恢复网站名单',e);
-  }
- }
- const currentVersion=localStorage.getItem('siteImportVersion');
- // 提升导入版本后，将内置清单与本机已有清单合并。已有网址优先，保留自定义名称和分类。
- if(rows.length===0||currentVersion!==SITE_DATA_IMPORT_VERSION){
-  if(stored!==null&&rows.length>0&&currentVersion!==SITE_DATA_IMPORT_VERSION){
-   localStorage.setItem('siteDataBefore20261218',JSON.stringify(rows));
-  }
-  rows=removeDuplicateSites(normalizeSiteRows([...rows,...siteSeedRows()]));
-  localStorage.setItem('siteImportVersion',SITE_DATA_IMPORT_VERSION);
-  localStorage.setItem('siteDataRecovered',SITE_DATA_IMPORT_VERSION);
- }
- rows=removeDuplicateSites(normalizeSiteRows(rows));
- localStorage.setItem('siteData',JSON.stringify(rows));
- return rows;
+  const s=localStorage.getItem('siteData');
+  if(s){try{return JSON.parse(s);}catch(e){console.warn('存储内容错误',e);}}
+  return [...defaultData];
 }
-function saveData(){
- sites=removeDuplicateSites(normalizeSiteRows(sites));
- const next=JSON.stringify(sites);
- const previous=localStorage.getItem('siteData');
- if(previous&&previous!==next){
-  try{
-   const parsed=JSON.parse(previous);
-   if(Array.isArray(parsed)&&parsed.length){
-    localStorage.setItem('siteDataBackup',JSON.stringify(parsed));
-   }
-  }catch(_){
-   localStorage.setItem('siteDataCorruptBackup',previous);
-  }
- }
- localStorage.setItem('siteData',next);
-}
+function saveData(){localStorage.setItem('siteData',JSON.stringify(sites));}
 
 /* ===================== 渲染 ===================== */
 let favorites=JSON.parse(localStorage.getItem('siteFavorites')||'[]');
 function matchesSearch(row){const q=(document.getElementById('searchInput')?.value||'').trim().toLowerCase();return !q||row[0].toLowerCase().includes(q)||row[1].toLowerCase().includes(q);}
-const previewStatus=new Map();
-function reorderPreviewRows(tbody){
- [...tbody.children].sort((a,b)=>{
-  const rank={ok:0,pending:1,blocked:2};
-  return (rank[a.dataset.previewStatus]??1)-(rank[b.dataset.previewStatus]??1);
- }).forEach(row=>tbody.appendChild(row));
-}
-function watchPreview(frame,row,url){
- let timer=null,started=false;
- const wrap=row.querySelector('.auto-preview'),note=row.querySelector('.preview-note');
- const finishFailed=()=>{
-  if(timer){clearTimeout(timer);timer=null;}
-  if(!started)return;
-  started=false;frame.dataset.started='0';previewStatus.set(url,'blocked');row.dataset.previewStatus='blocked';
-  frame.src='about:blank';frame.style.display='none';
-  if(wrap)wrap.classList.add('preview-failed');
-  if(note)note.textContent='网页无法在预览中打开，已停止加载';
-  reorderPreviewRows(row.parentElement);
- };
- const startOnce=()=>{
-  if(started)return;started=true;frame.dataset.started='1';
-  if(note){note.style.display='block';note.textContent='正在加载预览…';}frame.style.display='block';
-  timer=setTimeout(finishFailed,10000);frame.src=url;
- };
- frame.addEventListener('load',()=>{
-  if(!started||frame.dataset.started!=='1')return;
-  if(timer){clearTimeout(timer);timer=null;}
-  previewStatus.set(url,'ok');row.dataset.previewStatus='ok';
-  if(wrap)wrap.classList.remove('preview-failed');
-  if(note)note.textContent='预览已加载';reorderPreviewRows(row.parentElement);
- });
- frame.addEventListener('error',finishFailed);
- if('IntersectionObserver' in window){
-  const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();startOnce();}},{rootMargin:'260px 0px',threshold:0.01});
-  observer.observe(wrap);
- }else startOnce();
-}
 function siteCard([name,url,type]){
- const tr=document.createElement('tr'),td=document.createElement('td');
- const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
- const badge=document.createElement('span');badge.className='badge'+(type==='adult'?' adult':'');badge.textContent=type==='adult'?'COS写真 18+':'COS写真';title.appendChild(badge);
- const link=document.createElement('a');link.className='site-url';link.href=url;link.target='_blank';link.rel='noopener';link.textContent=url;
- const actions=document.createElement('div');actions.className='site-actions';
- const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='打开网站';
- actions.append(open);
- const fav=document.createElement('button');fav.className='favorite';fav.type='button';fav.textContent=favorites.includes(url)?'★ 已收藏':'☆ 收藏';
- fav.addEventListener('click',()=>{favorites=favorites.includes(url)?favorites.filter(x=>x!==url):[...favorites,url];localStorage.setItem('siteFavorites',JSON.stringify(favorites));renderCurrent();});
- const del=document.createElement('button');del.className='delBtn';del.type='button';del.textContent='删除';del.addEventListener('click',()=>deleteRow(name));
- actions.append(fav,del);td.append(title,link,actions);
- tr.dataset.previewStatus='pending';
- if(currentTab==='photos'){
-  const previewWrap=document.createElement('div');previewWrap.className='auto-preview';
-  const note=document.createElement('div');note.className='preview-note';note.textContent='';note.style.display='none';
-  const frame=document.createElement('iframe');frame.className='previewFrame';frame.loading='eager';frame.src='about:blank';frame.style.display='none';frame.title=name+' 预览';
-  previewWrap.append(note,frame);td.appendChild(previewWrap);watchPreview(frame,tr,url);
- }
-tr.appendChild(td);return tr;
+  const tr=document.createElement('tr'),td=document.createElement('td');
+  const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
+  const badge=document.createElement('span');badge.className='badge'+(type==='adult'?' adult':'');badge.textContent=type==='adult'?'COS写真 18+':'COS写真';title.appendChild(badge);
+  const link=document.createElement('a');link.className='site-url';link.href=url;link.target='_blank';link.rel='noopener';link.textContent=url;
+  const live=document.createElement('iframe');live.className='site-live-frame';live.title=name+' 实时网页';live.loading='lazy';live.referrerPolicy='no-referrer';live.src=url;
+  const actions=document.createElement('div');actions.className='site-actions';
+  const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='打开网站';
+  actions.append(open);
+  const fav=document.createElement('button');fav.className='favorite';fav.type='button';fav.textContent=favorites.includes(url)?'★ 已收藏':'☆ 收藏';
+  fav.addEventListener('click',()=>{favorites=favorites.includes(url)?favorites.filter(x=>x!==url):[...favorites,url];localStorage.setItem('siteFavorites',JSON.stringify(favorites));renderCurrent();});
+  const del=document.createElement('button');del.className='delBtn';del.type='button';del.textContent='删除';del.addEventListener('click',()=>deleteRow(name));
+  actions.append(fav,del);td.append(title,link,live,actions);tr.appendChild(td);return tr;
 }
 function fillTable(id,rows){
- const tbody=document.getElementById(id);tbody.innerHTML='';
- rows.filter(matchesSearch).sort((a,b)=>{
-  const rank={ok:0,pending:1,blocked:2};
-  const diff=(rank[previewStatus.get(a[1])]??1)-(rank[previewStatus.get(b[1])]??1);
-  return diff||a[0].localeCompare(b[0]);
- }).forEach(r=>tbody.appendChild(siteCard(r)));
+  const tbody=document.getElementById(id);tbody.innerHTML='';
+  rows.filter(matchesSearch).forEach(r=>tbody.appendChild(siteCard(r)));
 }
-function renderAll(){fillTable('tbodyAll',sites);}
 function renderAdult(){fillTable('tbodyAdult',sites.filter(r=>r[2]==='adult'));}
 function renderNormal(){fillTable('tbodyNormal',sites.filter(r=>r[2]==='normal'));}
 function renderCurrent(){if(currentTab==='photos'){renderAdult();renderNormal();}}
+
+/* ===================== 全局背景图库 ===================== */
+let bgItems=[],bgIndex=-1,bgCurrentUrl='',bgInitialized=false;
+let bgLikeProfiles=JSON.parse(localStorage.getItem('bgLikeProfiles')||'[]');
+let bgDislikeProfiles=JSON.parse(localStorage.getItem('bgDislikeProfiles')||'[]');
+function bgTokens(v){return String(v||'').toLowerCase().replace(/https?:\/\//g,' ').replace(/[^a-z0-9\u4e00-\u9fff]+/g,' ').split(/\s+/).filter(x=>x.length>2&&!['https','www','jpg','jpeg','webp','image','images','photo','photos','upload','uploads','thumb','large','small'].includes(x));}
+function bgSimilarity(a,b){const aa=new Set(bgTokens(a)),bb=new Set(bgTokens(b));if(!aa.size||!bb.size)return 0;let n=0;aa.forEach(x=>{if(bb.has(x))n++;});return n/Math.max(aa.size,bb.size);}
+function bgRejected(u){return bgDislikeProfiles.some(x=>bgSimilarity(u,x)>.28);}
+function bgPreferred(u){return bgLikeProfiles.some(x=>bgSimilarity(u,x)>.18);}
+function setGlobalBackground(item,add=true){if(!item||!item.source)return;bgCurrentUrl=item.sourceUrl||item.siteUrl||'';document.getElementById('globalBackgroundImage').src=item.source;if(add&&!bgItems.some(x=>x.source===item.source&&x.sourceUrl===item.sourceUrl))bgItems.push(item);bgIndex=bgItems.indexOf(item);}
+function nextGlobalBackground(){const status=document.getElementById('bgSwitchStatus');const eligible=bgItems.filter(x=>x&&x.source&&!bgRejected(x.sourceUrl||x.siteUrl||''));if(eligible.length<2){if(status){status.textContent=eligible.length?'目前只有一张可用背景，暂时无法切换':'暂无可用背景图片';status.classList.add('show');}return false;}for(let n=1;n<=bgItems.length;n++){const i=(bgIndex+n)%bgItems.length,u=bgItems[i]&&(bgItems[i].sourceUrl||bgItems[i].siteUrl)||'';if(bgItems[i]&&bgItems[i].source&&!bgRejected(u)){bgIndex=i;bgCurrentUrl=u;document.getElementById('globalBackgroundImage').src=bgItems[i].source;if(status){status.textContent='背景已切换';status.classList.add('show');setTimeout(()=>status.classList.remove('show'),1200);}return true;}}if(status){status.textContent='没有其他符合条件的背景';status.classList.add('show');}return false;}
+function isBgControl(t){return !!(t&&t.closest&&t.closest('button,a,input,textarea,select,[contenteditable=true]'));}
+ 
+ document.getElementById('bgNext')?.addEventListener('click',()=>nextGlobalBackground());
+ document.addEventListener('dblclick',e=>{if(!e.target.closest('button,a,input,textarea,select'))nextGlobalBackground();});
+let bgLastTap=0,bgLastTapX=0,bgLastTapY=0;
+document.addEventListener('touchend',e=>{
+ const t=e.changedTouches&&e.changedTouches[0];if(!t||e.target.closest('button,a,input,textarea,select,[contenteditable="true"]'))return;
+ const now=Date.now(),dx=Math.abs(t.clientX-bgLastTapX),dy=Math.abs(t.clientY-bgLastTapY);
+ if(now-bgLastTap<380&&dx<36&&dy<36){bgLastTap=0;e.preventDefault();nextGlobalBackground();}
+ else{bgLastTap=now;bgLastTapX=t.clientX;bgLastTapY=t.clientY;}
+},{passive:false});
+document.getElementById('bgLike').addEventListener('click',()=>{if(!bgCurrentUrl)return;bgLikeProfiles=[...new Set([...bgLikeProfiles,bgCurrentUrl])];localStorage.setItem('bgLikeProfiles',JSON.stringify(bgLikeProfiles));nextGlobalBackground();});
+document.getElementById('bgDislike').addEventListener('click',()=>{if(!bgCurrentUrl)return;bgDislikeProfiles=[...new Set([...bgDislikeProfiles,bgCurrentUrl])];localStorage.setItem('bgDislikeProfiles',JSON.stringify(bgDislikeProfiles));nextGlobalBackground();});
+const bgPortraitMode=!!window.AndroidBridge;
+function bgImageMatchesOrientation(src){return new Promise(resolve=>{const probe=new Image();probe.onload=()=>{const w=probe.naturalWidth||0,h=probe.naturalHeight||0;resolve(bgPortraitMode?(h>=700&&h>w*1.12):(w>=700&&h>=450&&w>h*1.18));};probe.onerror=()=>resolve(false);probe.src=src;});}
+function parseCachedBackgrounds(raw){try{const v=typeof raw==='string'?JSON.parse(raw):raw;return Array.isArray(v)?v:[];}catch(_){return [];}}
+function addBackgroundCandidate(url,siteUrl){if(!url||bgRejected(siteUrl))return;if(window.AndroidBridge&&AndroidBridge.cacheBackgroundImage){bgImageMatchesOrientation(url).then(ok=>{if(!ok||bgRejected(siteUrl))return;AndroidBridge.cacheBackgroundImage(url,siteUrl);setGlobalBackground({source:url,sourceUrl:siteUrl,siteUrl});});return;}if(window.DesktopBridge&&DesktopBridge.fetchBackgroundImage){DesktopBridge.fetchBackgroundImage(siteUrl).then(data=>{if(data&&!bgRejected(siteUrl)){DesktopBridge.saveBackgroundImage(data,siteUrl);setGlobalBackground({source:data,sourceUrl:siteUrl,siteUrl});}}).catch(()=>{});}}
+let bgCrawlQueue=[],bgCrawlBusy=false,bgCrawlPos=0;
+window.__bgCandidates=function(id,json){const site=bgCrawlQueue.find(x=>x.id===id);if(!site)return;let c=[];try{c=JSON.parse(json)||[];}catch(_){}if(c.length&&!bgRejected(site.url))addBackgroundCandidate(c[0],site.url);bgCrawlBusy=false;setTimeout(crawlNextBackgroundSite,1000);};
+function crawlNextBackgroundSite(){if(bgCrawlBusy||bgCrawlPos>=bgCrawlQueue.length)return;const item=bgCrawlQueue[bgCrawlPos++];if(bgRejected(item.url)){setTimeout(crawlNextBackgroundSite,100);return;}bgCrawlBusy=true;if(window.AndroidBridge&&AndroidBridge.requestImageCandidates){AndroidBridge.requestImageCandidates(item.url,item.id);return;}if(window.DesktopBridge&&DesktopBridge.fetchBackgroundImage){DesktopBridge.fetchBackgroundImage(item.url).then(data=>{if(data&&!bgRejected(item.url)){DesktopBridge.saveBackgroundImage(data,item.url);setGlobalBackground({source:data,sourceUrl:item.url,siteUrl:item.url});}}).catch(()=>{}).finally(()=>{bgCrawlBusy=false;setTimeout(crawlNextBackgroundSite,1000);});return;}bgCrawlBusy=false;}
+async function initGlobalBackground(){if(bgInitialized)return;bgInitialized=true;let cached=[];if(window.AndroidBridge&&AndroidBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(AndroidBridge.getCachedBackgroundImages());else if(window.DesktopBridge&&DesktopBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(await DesktopBridge.getCachedBackgroundImages());const valid=[];for(const x of cached){if(x&&x.source&&!bgRejected(x.siteUrl)&&await bgImageMatchesOrientation(x.source))valid.push(x);}valid.forEach(x=>bgItems.push({source:x.source,sourceUrl:x.siteUrl||'',siteUrl:x.siteUrl||''}));if(bgItems.length){const i=Math.floor(Math.random()*bgItems.length);setGlobalBackground(bgItems[i],false);}bgCrawlQueue=sites.map((s,i)=>({id:'global-bg-'+i,url:s[1]})).sort((a,b)=>(bgPreferred(b.url)?1:0)-(bgPreferred(a.url)?1:0));crawlNextBackgroundSite();}
+
 /* ===================== 新增行 ===================== */
 function addRow(){
   const name=document.getElementById('addName').value.trim();
-  let url=document.getElementById('addURL').value.trim();
+  const url=document.getElementById('addURL').value.trim();
   if(!name||!url){alert('请完整填写名称与链接');return;}
-  if(!url.toLowerCase().startsWith('http://')&&!url.toLowerCase().startsWith('https://'))url='https://'+url;
-  try{url=new URL(url).toString();}catch(e){alert('网址格式不正确，请检查后再添加');return;}
-  const urlKey=normalizeSiteUrl(url);
-  if(sites.some(r=>normalizeSiteUrl(String(r[1]||''))===urlKey)){alert('这个网址已经添加过了，不会重复保存。');return;}
-  const category=classifySiteCategory(name,url);
+  if(sites.some(r=>r[1]===url)){alert('链接已存在');return;}
+  const category=currentTab==='photos'?currentPhotoView:'normal';
   sites.push([name,url,category]);
   if(currentTab==='photos'){
     renderNormal();renderAdult();
     showView(currentPhotoView);
-  }else{
-    renderAll();
   }
   saveData();
   document.getElementById('addName').value='';
@@ -647,90 +377,10 @@ function showView(view){
   }
 }
 
-/* ===================== 全局预览控制 ===================== */
-function openPreview(url){
-  document.getElementById('globalPreview').style.display='block';
-  document.getElementById('previewUrl').textContent=url;
-  document.getElementById('previewFrame').src=url;
-}
-
-function cacheSettingEnabled(){return localStorage.getItem('imageCacheEnabled')!=='false';}
-const appTranslations={
- '私房写真':'Private Photos','数据仓库':'Data Warehouse','设置':'Settings','语言 / Language':'Language',
- '简体中文':'简体中文','搜索写真网站名称或网址…':'Search photo sites by name or URL…',
- 'COS写真 18+':'COS Photos 18+','COS 写真 18+':'COS Photos 18+','COS写真':'COS Photos','COS 写真':'COS Photos','网站名称：':'Website name:',
- '链接：':'URL:','新增':'Add','打开网站':'Open website','预览':'Preview',
- '★ 已收藏':'★ Saved','☆ 收藏':'☆ Save','删除':'Delete','正在自动加载预览…':'Loading preview…','刷新':'Refresh',
- '预览暂不可用':'Preview unavailable','预览已加载':'Preview loaded','加载预览':'Load preview','重新加载预览':'Reload preview','正在加载…':'Loading…','数据仓库':'Data Warehouse',
- '文件保存在本机应用中，离线也可查看。卸载应用前请先备份文件。':'Files are stored on this device and available offline. Back up files before uninstalling.',
- '＋ 添加文件':'＋ Add files','搜索文件名称…':'Search file names…',
- '还没有保存文件，点击“添加文件”开始。':'No files saved yet. Select “Add files” to begin.',
- '没有找到匹配的文件。':'No matching files found.','未知类型':'Unknown type',
- '下载':'Download','重命名':'Rename','请输入新的文件名称：':'Enter a new file name:',
- '确定删除文件“':'Delete file “','”吗？':'”?','读取文件仓库失败，请重新打开应用。':'Could not read the file warehouse. Please reopen the app.',
- '保存失败，可能是手机存储空间不足。':'Save failed. Device storage may be full.',
- '请完整填写名称与链接':'Please enter both a name and URL.',
- '网址格式不正确，请检查后再添加':'Invalid URL. Check it and try again.',
- '这个网址已经添加过了，不会重复保存。':'This URL has already been added and will not be duplicated.',
- '预览暂不可用':'Preview unavailable','预览已加载':'Preview loaded',
- '导出图片缓存':'Export image cache','打开图片缓存文件夹':'Open image cache folder',
- '图片缓存：开启':'Image cache: On','图片缓存：关闭':'Image cache: Off',
- 'COS写真 18+':'COS Photos 18+','COS写真':'COS Photos',
- ' 个文件':' files'
-};
-const appReverseTranslations=Object.fromEntries(Object.entries(appTranslations).map(([a,b])=>[b,a]));
-let appLanguage=localStorage.getItem('appLanguage')==='en'?'en':'zh';
-function appTranslate(value){
- const raw=String(value||''),trimmed=raw.trim();
- let translated=appLanguage==='en'?(appTranslations[trimmed]||trimmed):(appReverseTranslations[trimmed]||trimmed);
- if(appLanguage==='en'){
-  let m=trimmed.match(/^(\\d+) 个文件$/);if(m)translated=m[1]+' files';
-  m=trimmed.match(/^图片缓存：(开启|关闭)$/);if(m)translated='Image cache: '+(m[1]==='开启'?'On':'Off');
- }else{
-  let m=trimmed.match(/^(\\d+) files$/);if(m)translated=m[1]+' 个文件';
-  m=trimmed.match(/^Image cache: (On|Off)$/);if(m)translated='图片缓存：'+(m[1]==='On'?'开启':'关闭');
- }
- return raw.replace(trimmed,translated);
-}
-function applyAppLanguage(){
- document.documentElement.lang=appLanguage==='en'?'en':'zh-CN';
- const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
- const nodes=[];while(walker.nextNode()){const n=walker.currentNode;if(!['SCRIPT','STYLE'].includes(n.parentElement?.tagName))nodes.push(n);}
- nodes.forEach(n=>{const v=appTranslate(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v;});
- document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>['placeholder','title','aria-label'].forEach(attr=>{if(el.hasAttribute(attr)){const v=appTranslate(el.getAttribute(attr));if(v!==el.getAttribute(attr))el.setAttribute(attr,v);}}));
- document.querySelectorAll('[data-menu-label]').forEach(el=>{const label=appLanguage==='en'?(el.dataset.menuLabel==='settings'?'Settings':'Language'):(el.dataset.menuLabel==='settings'?'设置':'语言 / Language');if(el.textContent!==label)el.textContent=label;});
- document.getElementById('langZh')?.classList.toggle('selected',appLanguage==='zh');
- document.getElementById('langEn')?.classList.toggle('selected',appLanguage==='en');
- updateImageCacheControls();
-}
-function updateImageCacheControls(){
- const toggle=document.getElementById('imageCacheToggle'),action=document.getElementById('imageCacheAction');
- if(!toggle||!action)return;
- const toggleLabel=appTranslate('图片缓存：'+(cacheSettingEnabled()?'开启':'关闭'));
- const actionLabel=appTranslate(window.AndroidBridge?'导出图片缓存':'打开图片缓存文件夹');
- if(toggle.textContent!==toggleLabel)toggle.textContent=toggleLabel;
- if(action.textContent!==actionLabel)action.textContent=actionLabel;
-}
-function initAppMenu(){
- const menu=document.getElementById('appMenu'),toggle=document.getElementById('menuToggle');
- document.getElementById('refreshToggle').addEventListener('click',()=>window.location.reload());
- toggle.addEventListener('click',()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));});
- document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!toggle.contains(e.target)){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}});
- document.getElementById('imageCacheToggle').addEventListener('click',()=>{localStorage.setItem('imageCacheEnabled',cacheSettingEnabled()?'false':'true');updateImageCacheControls();});
- document.getElementById('imageCacheAction').addEventListener('click',()=>{if(window.AndroidBridge&&AndroidBridge.exportImageCache)AndroidBridge.exportImageCache();else if(window.DesktopBridge&&DesktopBridge.openImageCacheFolder)DesktopBridge.openImageCacheFolder();});
- document.getElementById('langZh').addEventListener('click',()=>{appLanguage='zh';localStorage.setItem('appLanguage','zh');applyAppLanguage();});
- document.getElementById('langEn').addEventListener('click',()=>{appLanguage='en';localStorage.setItem('appLanguage','en');applyAppLanguage();});
- const observer=new MutationObserver(()=>applyAppLanguage());
- observer.observe(document.body,{subtree:true,childList:true,characterData:true});
- applyAppLanguage();
-}
-
-/* ===================== 选项卡 ===================== */
+/* ===================== 页面切换 ===================== */
 const tabPhotos=document.getElementById('tab-photos');
 const tabWarehouse=document.getElementById('tab-warehouse');
 const warehouseSection=document.getElementById('warehouseSection');
-const formBox=document.getElementById('formBox');
 const listBox=document.getElementById('listBox');
 const photosSection=document.getElementById('photosSection');
 let currentTab='photos';
@@ -738,26 +388,26 @@ function showPhotos(){
   currentTab='photos';
   tabPhotos.classList.add('active');tabWarehouse.classList.remove('active');
   warehouseSection.style.display='none';
+  listBox.style.display='block';
   photosSection.style.display='block';
   renderAdult();renderNormal();
-  showView('adult');
+  showView(currentPhotoView);
+  initGlobalBackground();
 }
 tabPhotos.addEventListener('click',showPhotos);
 tabWarehouse.addEventListener('click',showWarehouse);
 showPhotos();
-updateImageCacheControls();
-initAppMenu();
 
-
+/* ===================== 数据仓库 ===================== */
 /* ===================== 数据仓库 ===================== */
 let warehouseDB=null;
 function openWarehouseDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('LifeNavigationWarehouse',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('files'))req.result.createObjectStore('files',{keyPath:'id',autoIncrement:true});};req.onsuccess=()=>{warehouseDB=req.result;resolve(warehouseDB);};req.onerror=()=>reject(req.error);});}
 async function warehouseTx(mode,fn){const db=warehouseDB||await openWarehouseDB();return new Promise((resolve,reject)=>{const tx=db.transaction('files',mode),req=fn(tx.objectStore('files'));if(req){req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);}else{tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error);}});}
 function fileSize(n){return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';}
-async function renderWarehouse(){try{const all=await warehouseTx('readonly',s=>s.getAll()),q=document.getElementById('warehouseSearch').value.trim().toLowerCase(),files=all.filter(f=>f.name.toLowerCase().includes(q)).sort((a,b)=>b.savedAt-a.savedAt);document.getElementById('warehouseCount').textContent=all.length+' 个文件';const list=document.getElementById('warehouseList');list.innerHTML='';if(!files.length){list.innerHTML='<div class="file-empty">'+(all.length?'没有找到匹配的文件。':'还没有保存文件，点击“添加文件”开始。')+'</div>';return;}files.forEach(f=>{const item=document.createElement('div');item.className='file-item';const name=document.createElement('div');name.style.fontWeight='700';name.textContent=f.name;const meta=document.createElement('div');meta.className='file-meta';meta.textContent=(f.type||'未知类型')+' · '+fileSize(f.size)+' · '+new Date(f.savedAt).toLocaleString()+(f.remoteId?' · 电脑服务器':' · 等待上传');const actions=document.createElement('div');actions.className='file-actions';const down=document.createElement('button');down.textContent='下载';down.onclick=()=>downloadWarehouseFile(f);const rename=document.createElement('button');rename.textContent='重命名';rename.onclick=async()=>{const n=prompt('请输入新的文件名称：',f.name);if(n&&n.trim()){f.name=n.trim();if(f.remoteId&&window.__privateSyncRenameFile)await window.__privateSyncRenameFile(f.remoteId,f.name);await warehouseTx('readwrite',s=>s.put(f));renderWarehouse();}};const del=document.createElement('button');del.textContent='删除';del.onclick=async()=>{if(confirm('确定删除文件“'+f.name+'”吗？')){if(f.remoteId&&window.__privateSyncDeleteFile)await window.__privateSyncDeleteFile(f.remoteId);await warehouseTx('readwrite',s=>s.delete(f.id));renderWarehouse();}};actions.append(down,rename,del);item.append(name,meta,actions);list.appendChild(item);});}catch(e){document.getElementById('warehouseList').textContent='读取文件仓库失败，请重新打开应用。';}}
-async function addWarehouseFiles(files){for(const file of Array.from(files)){await warehouseTx('readwrite',s=>s.add({name:file.name,type:file.type||'未知类型',size:file.size,savedAt:Date.now(),blob:file}));}await renderWarehouse();if(localStorage.getItem('privateSyncUrl')&&localStorage.getItem('privateSyncToken')&&window.__privateSyncNow){try{await window.__privateSyncNow();}catch(e){console.warn('上传等待重试',e);}}}
-async function downloadWarehouseFile(f){try{let blob=f.blob;if(!blob&&f.remoteId&&window.__privateSyncDownloadFile)blob=await window.__privateSyncDownloadFile(f.remoteId);if(!blob){alert('文件尚未上传到电脑服务器，或当前无法连接服务器。');return;}if(window.AndroidBridge&&AndroidBridge.saveFile){const reader=new FileReader();reader.onload=()=>AndroidBridge.saveFile(f.name,f.type||'application/octet-stream',String(reader.result).split(',')[1]||'');reader.readAsDataURL(blob);}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}}catch(e){alert('下载失败：'+e.message);}}
-function showWarehouse(){currentTab='warehouse';tabPhotos.classList.remove('active');tabWarehouse.classList.add('active');photosSection.style.display='none';warehouseSection.style.display='block';renderWarehouse();}
+async function renderWarehouse(){try{const all=await warehouseTx('readonly',s=>s.getAll()),q=document.getElementById('warehouseSearch').value.trim().toLowerCase(),files=all.filter(f=>f.name.toLowerCase().includes(q)).sort((a,b)=>b.savedAt-a.savedAt);document.getElementById('warehouseCount').textContent=all.length+' 个文件';const list=document.getElementById('warehouseList');list.innerHTML='';if(!files.length){list.innerHTML='<div class="file-empty">'+(all.length?'没有找到匹配的文件。':'还没有保存文件，点击“添加文件”开始。')+'</div>';return;}files.forEach(f=>{const item=document.createElement('div');item.className='file-item';const name=document.createElement('div');name.style.fontWeight='700';name.textContent=f.name;const meta=document.createElement('div');meta.className='file-meta';meta.textContent=(f.type||'未知类型')+' · '+fileSize(f.size)+' · '+new Date(f.savedAt).toLocaleString();const actions=document.createElement('div');actions.className='file-actions';const down=document.createElement('button');down.textContent='下载';down.onclick=()=>downloadWarehouseFile(f);const rename=document.createElement('button');rename.textContent='重命名';rename.onclick=async()=>{const n=prompt('请输入新的文件名称：',f.name);if(n&&n.trim()){f.name=n.trim();await warehouseTx('readwrite',s=>s.put(f));renderWarehouse();}};const del=document.createElement('button');del.textContent='删除';del.onclick=async()=>{if(confirm('确定删除文件“'+f.name+'”吗？')){await warehouseTx('readwrite',s=>s.delete(f.id));renderWarehouse();}};actions.append(down,rename,del);item.append(name,meta,actions);list.appendChild(item);});}catch(e){document.getElementById('warehouseList').textContent='读取文件仓库失败，请重新打开应用。';}}
+async function addWarehouseFiles(files){for(const file of Array.from(files)){await warehouseTx('readwrite',s=>s.add({name:file.name,type:file.type||'未知类型',size:file.size,savedAt:Date.now(),blob:file}));}renderWarehouse();}
+function downloadWarehouseFile(f){const reader=new FileReader();reader.onload=()=>{const b64=String(reader.result).split(',')[1];if(window.AndroidBridge&&AndroidBridge.saveFile){AndroidBridge.saveFile(f.name,f.type||'application/octet-stream',b64);}else{const a=document.createElement('a');a.href=URL.createObjectURL(f.blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}};reader.readAsDataURL(f.blob);}
+function showWarehouse(){currentTab='warehouse';tabPhotos.classList.remove('active');tabWarehouse.classList.add('active');listBox.style.display='none';photosSection.style.display='none';warehouseSection.style.display='block';renderWarehouse();}
 document.getElementById('chooseFilesBtn').addEventListener('click',()=>document.getElementById('warehouseFileInput').click());
 document.getElementById('warehouseFileInput').addEventListener('change',async e=>{if(e.target.files.length){try{await addWarehouseFiles(e.target.files);e.target.value='';}catch(err){alert('保存失败，可能是手机存储空间不足。');}}});
 document.getElementById('warehouseSearch').addEventListener('input',renderWarehouse);
@@ -765,11 +415,7 @@ document.getElementById('warehouseSearch').addEventListener('input',renderWareho
 /* ===================== 删除 ===================== */
 function deleteRow(name){
   sites=sites.filter(s=>s[0]!==name);
-  if(currentTab==='photos'){
-    renderAdult();renderNormal();
-  }else{
-    renderAll();
-  }
+  renderAdult();renderNormal();
   saveData();
 }
 
@@ -778,237 +424,35 @@ document.getElementById('themeToggle').addEventListener('click',toggleTheme);
 document.getElementById('searchInput').addEventListener('input',renderCurrent);
 document.getElementById('btnAdult').addEventListener('click',()=>showView('adult'));
 document.getElementById('btnNormal').addEventListener('click',()=>showView('normal'));
-
-/* 背景轮换、亚洲写真来源筛选、双击切换与图片偏好权重 */
-(()=>{
- const layer=document.getElementById('dynamicBackground');
- if(!layer)return;
- const bridge=window.DesktopBridge||window.AndroidBridge;
- const controls=document.getElementById('backgroundRating');
- const likeBtn=document.getElementById('backgroundLike');
- const dislikeBtn=document.getElementById('backgroundDislike');
- let busy=false,lastSite='',pendingSite='',queue=[];
- let currentImageKey='',currentImageSource='',currentSite='';
- let rotationToken=0,pendingRotationToken=0;
- const readMap=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(_){return {};}};
- let imageVotes=readMap('backgroundImageVotes');
- let siteScores=readMap('backgroundSiteScores');
- const saveRatings=()=>{localStorage.setItem('backgroundImageVotes',JSON.stringify(imageVotes));localStorage.setItem('backgroundSiteScores',JSON.stringify(siteScores));};
- const clamp=(n,min,max)=>Math.max(min,Math.min(max,Number(n)||0));
- function imageKey(source){
-  if(/^data:image\//i.test(source)){
-   let h=2166136261;
-   for(let i=0;i<source.length;i++){h^=source.charCodeAt(i);h=Math.imul(h,16777619);}
-   return 'data:'+((h>>>0).toString(16));
-  }
-  return 'url:'+source;
- }
- function weightFor(score){return Math.pow(2,clamp(score,-3,3));}
- function weightedPick(items,scoreOf){
-  if(!items.length)return null;
-  const weights=items.map(x=>weightFor(scoreOf(x)));
-  const total=weights.reduce((a,b)=>a+b,0);
-  let roll=Math.random()*total;
-  for(let i=0;i<items.length;i++){roll-=weights[i];if(roll<=0)return items[i];}
-  return items[items.length-1];
- }
- function isAsianSource(siteUrl,source){
- const text=(String(siteUrl||'')+' '+String(source||'')).toLowerCase();
- return /(?:asian|asia|chinese|japanese|korean|taiwan(?:ese)?|vietnam(?:ese)?|thai|philippin|indonesian|malaysian|singaporean|hong.?kong|xiuren|buondua|jkf|jvid|aimeizz|cute.?asians|girlph|nekocosplay|mitaku|cosplay|cosplayer|gravure|cosers|coswives|cosluna|cosplayscan|everia|shypetal|pixibb|foamgirl|misskon|kaizty|taotu|xiurenlu|asianpink)/i.test(text);
- }
-if(likeBtn)likeBtn.addEventListener('click',()=>rateCurrent(1));
- if(dislikeBtn)dislikeBtn.addEventListener('click',()=>{
-  if(!currentImageKey)return;
-  const source=currentImageSource,site=currentSite;
-  rateCurrent(-1);
-  deleteCurrentCache(source,site);
-  currentImageKey='';currentImageSource='';currentSite='';
-  layer.style.backgroundImage='none';
-  updateRatingButtons();
-  busy=false;
-  rotate(true);
- });
- function looksLikePhotoAsset(source){
-  return !/(?:avatar|logo|icon|sprite|banner|emoji|badge|button|qrcode|favicon|placeholder|loading|tracking|pixel)(?:[._/?=-]|$)/i.test(String(source||''));
- }
- function showImage(source,siteUrl,token){
-  return new Promise(resolve=>{
-   if(!source||!looksLikePhotoAsset(source)||(token!==undefined&&token!==rotationToken)){resolve(false);return;}
-   const key=imageKey(source);
-   if(Number(imageVotes[key]||0)===-1){resolve(false);return;}
-   const img=new Image();
-   img.onload=()=>{
-    if(token!==undefined&&token!==rotationToken){resolve(false);return;}
-    const ratio=img.naturalWidth/Math.max(1,img.naturalHeight);
-    const valid=img.naturalWidth>=1000&&img.naturalHeight>=650&&ratio>1.18;
-    if(!valid){resolve(false);return;}
-    layer.style.backgroundImage='url("'+source.replace(/["\\]/g,'\\$&')+'")';
-    currentImageKey=key;currentImageSource=source;currentSite=siteUrl||'';
-    if(cacheSettingEnabled()){
-     if(window.AndroidBridge&&AndroidBridge.cacheBackgroundImage&&/^https?:/i.test(source))AndroidBridge.cacheBackgroundImage(source,siteUrl||'');
-     if(window.DesktopBridge&&DesktopBridge.saveBackgroundImage&&/^data:image\//i.test(source))DesktopBridge.saveBackgroundImage(source,siteUrl||'asian-photo-cache');
-    }
-    updateRatingButtons();resolve(true);
-   };
-   img.onerror=()=>resolve(false);
-   img.src=source;
-  });
- }
- const getSites=()=>sites.filter(x=>x[2]==='adult'&&/^https?:/i.test(x[1]));
- function siteOrder(){
-  let pool=getSites().slice();
-  const ordered=[];
-  while(pool.length){
-   const options=pool.filter(x=>x[1]!==lastSite);
-   const chosen=weightedPick(options.length?options:pool,x=>Number(siteScores[x[1]]||0));
-   if(!chosen)break;
-   ordered.push(chosen);pool=pool.filter(x=>x[1]!==chosen[1]);
-  }
-  return ordered;
- }
- const pendingCrawler=new Map();let crawlerRequestSeq=0;
- function requestSiteCandidates(site,token){
-  if(!bridge.requestImageCandidates)return Promise.resolve({site,items:[]});
-  const id='bg-'+token+'-'+(++crawlerRequestSeq);
-  return new Promise(resolve=>{
-   const timer=setTimeout(()=>{pendingCrawler.delete(id);resolve({site,items:[]});},12000);
-   pendingCrawler.set(id,{site,resolve,timer});
-   try{bridge.requestImageCandidates(site[1],id);}catch(_){clearTimeout(timer);pendingCrawler.delete(id);resolve({site,items:[]});}
-  });
- }
- async function rotate(force=false){
-  if((busy&&!force)||!bridge)return;
-  const token=++rotationToken;busy=true;
-  pendingCrawler.forEach(entry=>{clearTimeout(entry.timer);entry.resolve({site:entry.site,items:[]});});
-  pendingCrawler.clear();
-  try{
-   if(bridge.getCachedBackgroundImages){
-    let cached=bridge.getCachedBackgroundImages();
-    if(cached&&typeof cached.then==='function')cached=await cached;
-    if(typeof cached==='string')cached=JSON.parse(cached||'[]');
-    const pool=(Array.isArray(cached)?cached:[]).filter(x=>x&&typeof x.source==='string'&&x.source.startsWith('data:image/'));
-    while(pool.length){
-     if(token!==rotationToken)return;
-     const entry=weightedPick(pool,x=>Number(imageVotes[imageKey(x.source)]||0));
-     if(!entry)break;pool.splice(pool.indexOf(entry),1);
-     if(await showImage(entry.source,entry.siteUrl||'asian-photo-cache',token)){if(token===rotationToken)busy=false;return;}
-    }
-   }
-  }catch(_){}
-  const ordered=siteOrder();
-  const batchSize=4;
-  for(let i=0;i<ordered.length;i+=batchSize){
-   if(token!==rotationToken)return;
-   const batch=ordered.slice(i,i+batchSize);
-   let results=[];
-   try{
-    if(bridge.fetchBackgroundImage){
-     results=await Promise.all(batch.map(async site=>({site,data:await bridge.fetchBackgroundImage(site[1])})));
-    }else if(bridge.fetchImageCandidates){
-     results=await Promise.all(batch.map(async site=>({site,items:await bridge.fetchImageCandidates(site[1])})));
-    }else if(bridge.requestImageCandidates){
-     results=await Promise.all(batch.map(site=>requestSiteCandidates(site,token)));
-    }
-   }catch(_){}
-   if(token!==rotationToken)return;
-   for(const result of results){
-    if(token!==rotationToken)return;
-    const site=result.site;if(!site)continue;lastSite=site[1];
-    if(result.data&&await showImage(result.data,site[1],token)){if(token===rotationToken)busy=false;return;}
-    const candidates=(Array.isArray(result.items)?result.items:[]).filter(x=>typeof x==='string'&&/^https?:\/\//i.test(x));
-    while(candidates.length){
-     if(token!==rotationToken)return;
-     const url=weightedPick(candidates,x=>Number(imageVotes[imageKey(x)]||0));
-     if(!url)break;candidates.splice(candidates.indexOf(url),1);
-     if(await showImage(url,site[1],token)){if(token===rotationToken)busy=false;return;}
-    }
-   }
-  }
-  if(token===rotationToken)busy=false;
- }
- window.__bgCandidates=(id,json)=>{
-  const request=pendingCrawler.get(String(id));if(!request)return;
-  clearTimeout(request.timer);pendingCrawler.delete(String(id));
-  let items=[];try{items=JSON.parse(json||'[]');}catch(_){}
-  request.resolve({site:request.site,items:Array.isArray(items)?items:[]});
- };
- const isBlankArea=target=>!!target&&!target.closest('button,a,input,textarea,select,iframe,.site-actions,.site-title,.site-url,#globalPreview,#backgroundRating,.app-menu');
- let lastTap=null,lastManualSwitchAt=0;
- const switchOnDoubleTap=event=>{if(!isBlankArea(event.target))return;const now=Date.now();if(now-lastManualSwitchAt<700)return;lastManualSwitchAt=now;lastTap=null;rotate(true);};
- document.addEventListener('dblclick',switchOnDoubleTap,true);
- document.addEventListener('pointerup',event=>{if(event.pointerType==='mouse'||!isBlankArea(event.target))return;const now=Date.now(),point={x:event.clientX,y:event.clientY,time:now};if(lastTap&&now-lastTap.time<500&&Math.hypot(point.x-lastTap.x,point.y-lastTap.y)<80)switchOnDoubleTap(event);else lastTap=point;},{passive:true});
- rotate();
- setInterval(()=>rotate(),5000);
-})();
-
-/* Private server pairing and safe merge sync */
-(()=>{
- const panel=document.getElementById('privateSyncPanel');if(!panel)return;
- const $=id=>document.getElementById(id), status=$('syncStatus');
- const readConfig=()=>({url:(localStorage.getItem('privateSyncUrl')||'').replace(/\/$/,''),token:localStorage.getItem('privateSyncToken')||''});
- const cfg=readConfig();$('syncServerUrl').value=cfg.url;$('syncServerToken').value=cfg.token;
- function setStatus(v){status.textContent=v;}
- async function getDesktopInfo(){
-  if(!window.DesktopBridge?.getPrivateServerInfo)return;
-  try{
-   const info=await DesktopBridge.getPrivateServerInfo();
-   const addresses=(info.addresses||[]).map(x=>x.address);
-   $('desktopServerInfo').textContent='Windows 服务状态：'+info.status+'；端口：'+info.port+'；数据目录：'+info.root+'；Tailscale 地址：'+(addresses.join(' / ')||'未检测到，请确认 Tailscale 已连接');
-   if(!readConfig().url)$('syncServerUrl').value='http://'+(addresses[0]||'127.0.0.1')+':'+info.port;
-   if(info.token&&!$('syncServerToken').value)$('syncServerToken').value=info.token;
-  }catch(e){$('desktopServerInfo').textContent='无法读取 Windows 服务状态';}
- }
- $('privateSyncOpen').addEventListener('click',()=>{panel.style.display='block';getDesktopInfo();panel.scrollIntoView({behavior:'smooth',block:'center'});});
- $('syncClose').addEventListener('click',()=>panel.style.display='none');
- $('syncSaveConfig').addEventListener('click',()=>{const url=$('syncServerUrl').value.trim().replace(/\/$/,'');const token=$('syncServerToken').value.trim();if(!/^https?:\/\//i.test(url)||!token){setStatus('请填写有效的服务器地址和密钥');return;}localStorage.setItem('privateSyncUrl',url);localStorage.setItem('privateSyncToken',token);setStatus('连接信息已保存在本设备');});
- async function request(path,options={}){
-  const c=readConfig();if(!c.url||!c.token)throw new Error('请先填写并保存服务器地址和密钥');
-  const res=await fetch(c.url+path,{...options,headers:{'Authorization':'Bearer '+c.token,'Content-Type':'application/json',...(options.headers||{})}});
-  const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||('HTTP '+res.status));return data;
- }
- async function blobToBase64(blob){return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]||'');r.onerror=reject;r.readAsDataURL(blob);});}
-  window.__privateSyncDownloadFile=async id=>{const full=await request('/api/files/'+id);const bytes=Uint8Array.from(atob(full.data),c=>c.charCodeAt(0));return new Blob([bytes],{type:full.type||'application/octet-stream'});};
-  window.__privateSyncDeleteFile=async id=>{await request('/api/files/'+id,{method:'DELETE'});};
-  window.__privateSyncRenameFile=async(id,name)=>{await request('/api/files/'+id,{method:'PUT',body:JSON.stringify({name})});};
- async function syncAll(){
-  $('syncSaveConfig').click();
-  const c=readConfig();if(!c.url||!c.token)throw new Error('缺少连接信息');
-  setStatus('正在连接私人服务器…');
-  const health=await fetch(c.url+'/api/health');if(!health.ok)throw new Error('服务器无法访问，请检查电脑开机及 Tailscale 连接');
-  const remotePayload=await request('/api/sites');
-  if(!Array.isArray(remotePayload.sites))throw new Error('电脑服务器网站数据格式异常，已停止同步以保护现有数据');
-  const remoteSites=normalizeSiteRows(remotePayload.sites);
-  const localSites=normalizeSiteRows(Array.isArray(sites)?sites:[]);
-  const merged=removeDuplicateSites(normalizeSiteRows([...localSites,...remoteSites]));
-  sites=merged;
-  saveData();
-  if(typeof renderAdult==='function')renderAdult();if(typeof renderNormal==='function')renderNormal();
-  const remote=(await request('/api/files')).files||[];
-  const local=await warehouseTx('readonly',st=>st.getAll());
-  const remoteIds=new Set(remote.map(f=>f.id));
-  for(const f of local){
-   if(f.remoteId&&remoteIds.has(f.remoteId)){
-    const meta=remote.find(x=>x.id===f.remoteId);if(meta&&meta.name!==f.name)await request('/api/files/'+f.remoteId,{method:'PUT',body:JSON.stringify({name:f.name})});
-    if(f.blob){f.blob=null;await warehouseTx('readwrite',st=>st.put(f));}
-    continue;
-   }
-   if(!f.blob)continue;
-   const data=await blobToBase64(f.blob);
-   const result=await request('/api/files',{method:'POST',body:JSON.stringify({name:f.name,type:f.type,size:f.size,savedAt:f.savedAt,data})});
-   f.remoteId=result.file.id;f.blob=null;await warehouseTx('readwrite',st=>st.put(f));remoteIds.add(f.remoteId);
-  }
-  for(const meta of remote){
-   const exists=local.some(f=>f.remoteId===meta.id);if(exists)continue;
-   await warehouseTx('readwrite',st=>st.add({name:meta.name,type:meta.type,size:meta.size,savedAt:meta.savedAt,remoteId:meta.id}));
-  }
-  await renderWarehouse();
-  setStatus('同步完成：网站 '+merged.length+' 个；文件 '+(await warehouseTx('readonly',st=>st.getAll())).length+' 个。');
- }
- window.__privateSyncNow=syncAll;
-  $('syncNow').addEventListener('click',async()=>{try{$('syncNow').disabled=true;await syncAll();}catch(e){setStatus('同步未完成：'+e.message);}finally{$('syncNow').disabled=false;}});
- if(window.DesktopBridge?.getPrivateServerInfo)getDesktopInfo();
- setInterval(()=>{if(document.visibilityState==='visible'&&readConfig().url&&readConfig().token)syncAll().catch(e=>setStatus('自动同步暂停：'+e.message));},60000);
-})();
 </script>
 </body>
 </html>
+<style id="background-visibility-fix-20261218">
+/* Show the actual background image without a dark veil. */
+#globalBackground,#globalBackground img{opacity:1!important}
+#globalBackground:after{display:none!important;background:transparent!important}
+html,body,header,nav,main{background-color:transparent!important}
+.card,#listBox.card,#warehouseSection.card,#formBox.card{
+ background:rgba(8,14,25,.025)!important;
+ border-color:rgba(255,255,255,.12)!important;
+ box-shadow:none!important;
+ backdrop-filter:none!important
+}
+tbody tr,.file-item{
+ background:rgba(8,14,25,.025)!important;
+ border-color:rgba(255,255,255,.16)!important;
+ backdrop-filter:none!important
+}
+td:before{background:rgba(5,10,19,.025)!important}
+form input,#searchInput,#warehouseSearch,
+nav button,.filterBtn,.site-actions button,.site-actions a,header button,#warehouseSection button{
+ background:rgba(8,15,28,.10)!important;
+ backdrop-filter:blur(1px)!important
+}
+.site-title,.site-url{text-shadow:0 1px 3px rgba(0,0,0,.95)!important}
+body{touch-action:manipulation}
+[data-theme="light"] #globalBackground:after{display:none!important}
+[data-theme="light"] .card,[data-theme="light"] tbody tr,[data-theme="light"] .file-item{
+ background:rgba(255,255,255,.025)!important
+}
+</style>

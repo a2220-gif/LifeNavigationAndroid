@@ -1,0 +1,111 @@
+name: Refresh licensed COS backgrounds
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 0"
+  push:
+    branches: [main]
+    paths:
+      - "tools/cos_background_crawler.py"
+      - ".github/workflows/background-crawler.yml"
+
+concurrency:
+  group: background-crawler-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Crawl openly licensed images
+        # Refreshes a small, locally bundled, attribution-aware background set.
+        run: python tools/cos_background_crawler.py
+      - name: Commit refreshed background library
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain app/src/main/assets/backgrounds desktop/backgrounds)" ]; then
+            git add app/src/main/assets/backgrounds desktop/backgrounds
+            git commit -m "Refresh licensed COS background library"
+            git pull --rebase origin main
+            git push
+          else
+            echo "No new licensed background images."
+          fi
+
+  build-android:
+    needs: crawl
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+      - name: Decode signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing keystore secret"; exit 1)
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/lifenav-signing.jks"
+          test -s "$RUNNER_TEMP/lifenav-signing.jks" || (echo "Keystore decode failed"; exit 1)
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/lifenav-signing.jks" >> "$GITHUB_ENV"
+      - name: Build signed APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Missing keystore password secret"; exit 1)
+          test -n "$ANDROID_KEY_ALIAS" || (echo "Missing key alias secret"; exit 1)
+          test -n "$ANDROID_KEY_PASSWORD" || (echo "Missing key password secret"; exit 1)
+          gradle assembleDebug
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LifeNavigation-Android-Background-Gallery
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  build-windows:
+    needs: crawl
+    runs-on: windows-latest
+    steps:
+      - name: Check out latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        working-directory: desktop
+        run: npm install
+      - name: Build portable Windows app
+        working-directory: desktop
+        run: npm run dist
+      - name: Upload Windows portable app
+        uses: actions/upload-artifact@v4
+        with:
+          name: LifeNavigation-Windows-Background-Gallery
+          path: desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
