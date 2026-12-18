@@ -27,11 +27,11 @@ function candidatesFrom(html, base) {
     const score = relevanceScore(String(hint) + ' ' + u);
     if (!ranked.has(u) || ranked.get(u) < score) ranked.set(u, score);
   };
-  const tags = html.match(/<(?:meta|img|source|link)\\b[^>]*>/gi) || [];
+  const tags = html.match(/<(?:meta|img|source|link)\b[^>]*>/gi) || [];
   for (const tag of tags) {
     const attrs = {};
-    for (const m of tag.matchAll(/([\\w:-]+)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/g)) attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? '';
-    const tagName = /^<\\s*(\\w+)/.exec(tag)?.[1]?.toLowerCase();
+    for (const m of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? '';
+    const tagName = /^<\s*(\w+)/.exec(tag)?.[1]?.toLowerCase();
     const key = (attrs.property || attrs.name || attrs.rel || '').toLowerCase();
     const hint = tag + ' ' + (attrs.alt || '') + ' ' + (attrs.title || '') + ' ' + (attrs.class || '') + ' ' + (attrs.id || '');
     if (tagName === 'meta') {
@@ -39,18 +39,18 @@ function candidatesFrom(html, base) {
     } else if (tagName === 'img' || tagName === 'source') {
       for (const attr of ['data-src','data-original','data-original-src','data-lazy-src','data-lazy','data-url','data-image','data-img','data-echo','data-cfsrc','data-ks-lazyload','data-actualsrc','data-zoom-image','data-flickity-lazyload','src']) add(attrs[attr], hint);
       for (const attr of ['srcset','data-srcset']) if (attrs[attr]) {
-        for (const entry of attrs[attr].split(',')) add(entry.trim().split(/\\s+/)[0], hint);
+        for (const entry of attrs[attr].split(',')) add(entry.trim().split(/\s+/)[0], hint);
       }
     } else if (tagName === 'link' && /image_src|preload/i.test(attrs.rel || '') && /image/i.test(attrs.as || 'image')) add(attrs.href, hint);
     if (ranked.size >= MAX_CANDIDATES) break;
   }
   if (ranked.size < MAX_CANDIDATES) {
-    const css = /background(?:-image)?\\s*:[^;{}]{0,240}?url\\(\\s*(['"]?)(.*?)\\1\\s*\\)/gi;
+    const css = /background(?:-image)?\s*:[^;{}]{0,240}?url\(\s*(['"]?)(.*?)\1\s*\)/gi;
     for (const m of html.matchAll(css)) { add(m[2], m[0]); if (ranked.size >= MAX_CANDIDATES) break; }
   }
   if (ranked.size < MAX_CANDIDATES) {
-    const normalized = html.replace(/\\\\\\//g, '/').replace(/&amp;/g, '&');
-    const embedded = /["']([^"'\\s<>]{8,500}\\.(?:jpe?g|png|webp|gif|avif)(?:\\?[^"'\\s<>]*)?)["']/gi;
+    const normalized = html.replace(/\\\//g, '/').replace(/&amp;/g, '&');
+    const embedded = /["']([^"'\s<>]{8,500}\.(?:jpe?g|png|webp|gif|avif)(?:\?[^"'\s<>]*)?)["']/gi;
     for (const m of normalized.matchAll(embedded)) { add(m[1], m[0]); if (ranked.size >= MAX_CANDIDATES) break; }
   }
   return [...ranked.entries()].sort((a, b) => b[1] - a[1]).map(([url, score]) => ({ url, score }));
