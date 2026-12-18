@@ -31,6 +31,11 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.CookieManager;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -48,6 +53,9 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
  private WebView webView;
+ private WebView crawlerWebView;
+ private final Handler mainHandler=new Handler(Looper.getMainLooper());
+ private final Object crawlerLock=new Object();
  private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
  private byte[] pendingDownloadBytes;
  private String pendingDownloadName,pendingDownloadMime;
@@ -251,6 +259,49 @@ public class MainActivity extends Activity {
  }
  // 自适应多页爬取：从入口页扩展到同站高相关相册/分页，边抓取边累计候选；
  // 人脸与人体姿态识别仍在图片落盘前执行，识别反馈决定继续尝试后续候选。
+ // 隐藏 WebView 动态渲染：执行页面原有脚本，并通过分段滚动触发懒加载。
+ // 不模拟点击、不提交表单、不绕过登录或站点访问控制。
+ private String renderPageForCrawler(String pageUrl){
+  synchronized(crawlerLock){
+   final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+   final String[] result=new String[]{null};
+   runOnUiThread(()->{
+    if(crawlerWebView==null){latch.countDown();return;}
+    try{
+     crawlerWebView.stopLoading();
+     crawlerWebView.setWebViewClient(new WebViewClient(){
+      @Override public void onPageFinished(WebView view,String url){
+       super.onPageFinished(view,url);
+       if(!pageUrl.equals(url)&&!url.startsWith(pageUrl))return;
+       view.evaluateJavascript("(function(){var n=0;function step(){var h=Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);window.scrollTo(0,Math.min(h,(n+1)*Math.max(500,window.innerHeight*0.85)));n++;if(n<5)setTimeout(step,420);else setTimeout(function(){window.scrollTo(0,0);},250);}step();})()",null);
+       mainHandler.postDelayed(()->{
+        try{
+         view.evaluateJavascript("(function(){var u=new Set();function add(x){if(x&&typeof x==='string'&&/^https?:/i.test(x))u.add(x);}try{document.querySelectorAll('img').forEach(e=>{add(e.currentSrc);add(e.src);});document.querySelectorAll('source').forEach(e=>{add(e.src);});document.querySelectorAll('video').forEach(e=>{add(e.poster);});document.querySelectorAll('*').forEach(e=>{var b=getComputedStyle(e).backgroundImage;if(b&&b!=='none'){var m=b.matchAll(/url\\\\([\\\\\"']?(.*?)[\\\\\"']?\\\\)/g);for(var x of m)add(x[1]);}});performance.getEntriesByType('resource').forEach(e=>{if(/\\\\.(jpe?g|png|webp|gif|avif)(?:[?#]|$)/i.test(e.name))add(e.name);});}catch(e){}return JSON.stringify({html:document.documentElement?document.documentElement.outerHTML:'',urls:Array.from(u)});})()",value->{
+          try{
+           Object decoded=new org.json.JSONTokener(value).nextValue();
+           if(decoded instanceof String){
+            JSONObject payload=new JSONObject((String)decoded);String html=payload.optString("html","");
+            JSONArray urls=payload.optJSONArray("urls");
+            if(urls!=null)for(int i=0;i<urls.length();i++){
+             String u=urls.optString(i,"");if(u.startsWith("http://")||u.startsWith("https://"))html+="<img src=\""+u.replace("&","&amp;").replace("\"","&quot;")+"\">";
+            }
+            result[0]=html;
+           }
+          }catch(Exception e){backgroundLog("ai-crawler-render-error","url="+pageUrl+" error="+e.getMessage());}
+          latch.countDown();
+         });
+        }catch(Exception e){latch.countDown();}
+       },2900);
+      }
+     });
+     crawlerWebView.loadUrl(pageUrl);
+    }catch(Exception e){backgroundLog("ai-crawler-render-start-error","url="+pageUrl+" error="+e.getMessage());latch.countDown();}
+   });
+   try{if(!latch.await(12,TimeUnit.SECONDS))backgroundLog("ai-crawler-render-timeout","url="+pageUrl);}
+   catch(InterruptedException e){Thread.currentThread().interrupt();}
+   return result[0];
+  }
+ }
  private void fetchImages(String pageUrl,String requestId){
   backgroundExecutor.execute(()->{
    LinkedHashSet<String> visited=new LinkedHashSet<>();ArrayList<String> frontier=new ArrayList<>();frontier.add(pageUrl);
@@ -260,6 +311,7 @@ public class MainActivity extends Activity {
     String current=frontier.remove(0);if(current==null||!visited.add(current))continue;pages++;
     backgroundLog("ai-crawler-visit","page="+pages+" url="+current);
     String html=downloadHtmlPage(current);if(html==null)continue;
+    String rendered=renderPageForCrawler(current);if(rendered!=null&&!rendered.isEmpty()){html=html+" "+rendered;backgroundLog("ai-crawler-render-success","url="+current+" renderedChars="+rendered.length());}
     JSONArray extracted=extractImages(html,current);
     for(int i=0;i<extracted.length()&&candidates.size()<360;i++){
      String image=extracted.optString(i,"");if(!image.isEmpty())candidates.put(image,imageRelevance("",image));
@@ -277,7 +329,7 @@ public class MainActivity extends Activity {
   });
  }
  @Override protected void onCreate(Bundle state){
-  super.onCreate(state);backgroundCacheDir().mkdirs();new File(backgroundCacheDir(),"未通过识别").mkdirs();webView=new WebView(this);setContentView(webView);WebSettings s=webView.getSettings();
+  super.onCreate(state);backgroundCacheDir().mkdirs();new File(backgroundCacheDir(),"未通过识别").mkdirs();webView=new WebView(this);setContentView(webView);crawlerWebView=new WebView(this);crawlerWebView.setAlpha(0f);addContentView(crawlerWebView,new ViewGroup.LayoutParams(1,1));WebSettings cs=crawlerWebView.getSettings();cs.setJavaScriptEnabled(true);cs.setDomStorageEnabled(true);cs.setDatabaseEnabled(true);cs.setLoadsImagesAutomatically(true);cs.setBlockNetworkImage(false);cs.setUserAgentString("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(crawlerWebView,true);WebSettings s=webView.getSettings();
   s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setDatabaseEnabled(true);s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(true);s.setLoadsImagesAutomatically(true);s.setLoadWithOverviewMode(true);s.setUseWideViewPort(true);
   webView.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();String scheme=u.getScheme();if("http".equals(scheme)||"https".equals(scheme)){v.loadUrl(u.toString());return true;}return false;}});
   webView.addJavascriptInterface(new Object(){
@@ -374,5 +426,5 @@ public class MainActivity extends Activity {
  private void openExternal(Uri uri){try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){}}
  @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
  @Override protected void onSaveInstanceState(Bundle out){if(webView!=null)webView.saveState(out);super.onSaveInstanceState(out);}
- @Override protected void onDestroy(){backgroundExecutor.shutdownNow();super.onDestroy();}
+ @Override protected void onDestroy(){backgroundExecutor.shutdownNow();if(crawlerWebView!=null){crawlerWebView.stopLoading();crawlerWebView.destroy();crawlerWebView=null;}super.onDestroy();}
 }
