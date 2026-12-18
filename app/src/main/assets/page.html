@@ -267,10 +267,14 @@ function matchesSearch(row){const q=(document.getElementById('searchInput')?.val
 function siteCard([name,url,type]){
   const tr=document.createElement('tr'),td=document.createElement('td');
   const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
+  const androidPreview=!!(window.AndroidBridge&&AndroidBridge.openWebPreview);
+  if(androidPreview){title.addEventListener('click',e=>{e.preventDefault();AndroidBridge.openWebPreview(name,url);});}
   const badge=document.createElement('span');badge.className='badge'+(type==='adult'?' adult':'');badge.textContent=type==='adult'?'COS写真 18+':'COS写真';title.appendChild(badge);
   const link=document.createElement('a');link.className='site-url';link.href=url;link.target='_blank';link.rel='noopener';link.textContent=url;
+  if(androidPreview){link.addEventListener('click',e=>{e.preventDefault();AndroidBridge.openWebPreview(name,url);});}
   const actions=document.createElement('div');actions.className='site-actions';
-  const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='打开网站';
+  if(androidPreview){const preview=document.createElement('button');preview.type='button';preview.textContent='网页预览';preview.addEventListener('click',()=>AndroidBridge.openWebPreview(name,url));actions.append(preview);}
+  const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='浏览器打开';
   actions.append(open);
   const fav=document.createElement('button');fav.className='favorite';fav.type='button';fav.textContent=favorites.includes(url)?'★ 已收藏':'☆ 收藏';
   fav.addEventListener('click',()=>{favorites=favorites.includes(url)?favorites.filter(x=>x!==url):[...favorites,url];localStorage.setItem('siteFavorites',JSON.stringify(favorites));renderCurrent();});
