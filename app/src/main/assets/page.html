@@ -279,14 +279,7 @@ function siteCard([name,url,type]){
   const fav=document.createElement('button');fav.className='favorite';fav.type='button';fav.textContent=favorites.includes(url)?'★ 已收藏':'☆ 收藏';
   fav.addEventListener('click',()=>{favorites=favorites.includes(url)?favorites.filter(x=>x!==url):[...favorites,url];localStorage.setItem('siteFavorites',JSON.stringify(favorites));renderCurrent();});
   const del=document.createElement('button');del.className='delBtn';del.type='button';del.textContent='删除';del.addEventListener('click',()=>deleteRow(name));
-  actions.append(fav,del);td.append(title,link);
-  if(androidPreview){
-    const frame=document.createElement('iframe');frame.className='site-live-frame';frame.title=name+'网页';frame.loading='lazy';frame.dataset.src=url;frame.referrerPolicy='no-referrer-when-downgrade';frame.src='about:blank';
-    const hint=document.createElement('div');hint.className='preview-note';hint.textContent='向下滑动到此网站时，网页预览和图片爬取才会启动。';
-    td.append(frame,hint);
-    observeAndroidSiteCard(tr,{name,url,frame,hint});
-  }
-  td.append(actions);tr.appendChild(td);return tr;
+  actions.append(fav,del);td.append(title,link,actions);tr.appendChild(td);return tr;
 }
 function fillTable(id,rows){
   const tbody=document.getElementById(id);tbody.innerHTML='';
@@ -295,23 +288,6 @@ function fillTable(id,rows){
 function renderAdult(){fillTable('tbodyAdult',sites.filter(r=>r[2]==='adult'));}
 function renderNormal(){fillTable('tbodyNormal',sites.filter(r=>r[2]==='normal'));}
 function renderCurrent(){if(currentTab==='photos'){if(currentPhotoView==='adult')renderAdult();else renderNormal();}}
-
-/* Android：网站卡片进入屏幕可视区域后，才加载对应 iframe 并启动该站图片抓取。 */
-const androidSiteObserver=window.AndroidBridge&&('IntersectionObserver' in window)?new IntersectionObserver(entries=>{
-  entries.forEach(entry=>{if(!entry.isIntersecting)return;const data=entry.target.__androidSiteData;if(!data)return;androidSiteObserver.unobserve(entry.target);data.frame.src=data.url;data.hint.textContent='网页已开始加载，图片抓取已启动。';startAndroidSiteBrowse(data.name,data.url);});
-},{root:null,rootMargin:'80px 0px',threshold:0.01}):null;
-function observeAndroidSiteCard(card,data){
-  if(androidSiteObserver){card.__androidSiteData=data;androidSiteObserver.observe(card);}
-  else{data.frame.src=data.url;data.hint.textContent='网页已开始加载，图片抓取已启动。';startAndroidSiteBrowse(data.name,data.url);}
-}
-const androidCrawlStarted=new Set();
-function startAndroidSiteBrowse(name,url){
-  if(!window.AndroidBridge||!AndroidBridge.requestImageCandidates||androidCrawlStarted.has(url))return;
-  androidCrawlStarted.add(url);
-  const id='site-crawl-'+androidCrawlStarted.size;
-  bgCrawlQueue.push({id,url,name,candidates:[],candidateIndex:0,acceptedCount:0});
-  crawlNextBackgroundSite();
-}
 
 /* ===================== 全局背景图库 ===================== */
 let bgItems=[],bgIndex=-1,bgCurrentUrl='',bgInitialized=false;
@@ -347,7 +323,7 @@ function tryNextAndroidCandidate(site){if(!site||!window.AndroidBridge)return;wh
 window.__bgImageCached=function(imageUrl,pageUrl,ok){const site=bgCrawlQueue.find(x=>x.url===pageUrl);if(ok){setGlobalBackground({source:imageUrl,sourceUrl:pageUrl,siteUrl:pageUrl});if(site){site.acceptedCount=(site.acceptedCount||0)+1;if(site.acceptedCount<3){tryNextAndroidCandidate(site);return;}}bgCrawlBusy=false;setTimeout(crawlNextBackgroundSite,1000);return;}tryNextAndroidCandidate(site);};
 window.__bgCandidates=function(id,json){const site=bgCrawlQueue.find(x=>x.id===id);if(!site)return;try{site.candidates=JSON.parse(json)||[];}catch(_){site.candidates=[];}site.candidateIndex=0;site.acceptedCount=0;tryNextAndroidCandidate(site);};
 function crawlNextBackgroundSite(){if(bgCrawlBusy||bgCrawlPos>=bgCrawlQueue.length)return;if(Date.now()<bgUserActiveUntil){setTimeout(crawlNextBackgroundSite,1000);return;}const item=bgCrawlQueue[bgCrawlPos++];if(bgRejected(item.url)){setTimeout(crawlNextBackgroundSite,100);return;}bgCrawlBusy=true;if(window.AndroidBridge&&AndroidBridge.requestImageCandidates){AndroidBridge.requestImageCandidates(item.url,item.id);return;}if(window.DesktopBridge&&DesktopBridge.fetchBackgroundImage){DesktopBridge.fetchBackgroundImage(item.url).then(data=>{if(data&&!bgRejected(item.url)){DesktopBridge.saveBackgroundImage(data,item.url);setGlobalBackground({source:data,sourceUrl:item.url,siteUrl:item.url});}}).catch(()=>{}).finally(()=>{bgCrawlBusy=false;setTimeout(crawlNextBackgroundSite,1000);});return;}bgCrawlBusy=false;}
-async function initGlobalBackground(){if(bgInitialized)return;bgInitialized=true;let cached=[];if(window.AndroidBridge&&AndroidBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(AndroidBridge.getCachedBackgroundImages());else if(window.DesktopBridge&&DesktopBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(await DesktopBridge.getCachedBackgroundImages());const valid=[];for(const x of cached){if(x&&x.source&&!bgRejected(x.siteUrl)&&await bgImageMatchesOrientation(x.source))valid.push(x);}valid.forEach(x=>bgItems.push({source:x.source,sourceUrl:x.siteUrl||'',siteUrl:x.siteUrl||''}));if(bgItems.length){const ranked=bgItems.map((x,i)=>({i,weight:bgPreferenceWeight(x.sourceUrl||x.siteUrl||'')})).sort((a,b)=>b.weight-a.weight);setGlobalBackground(bgItems[ranked[0].i],false);}bgCrawlQueue=[];bgCrawlPos=0;}
+async function initGlobalBackground(){if(bgInitialized)return;bgInitialized=true;let cached=[];if(window.AndroidBridge&&AndroidBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(AndroidBridge.getCachedBackgroundImages());else if(window.DesktopBridge&&DesktopBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(await DesktopBridge.getCachedBackgroundImages());const valid=[];for(const x of cached){if(x&&x.source&&!bgRejected(x.siteUrl)&&await bgImageMatchesOrientation(x.source))valid.push(x);}valid.forEach(x=>bgItems.push({source:x.source,sourceUrl:x.siteUrl||'',siteUrl:x.siteUrl||''}));if(bgItems.length){const ranked=bgItems.map((x,i)=>({i,weight:bgPreferenceWeight(x.sourceUrl||x.siteUrl||'')})).sort((a,b)=>b.weight-a.weight);setGlobalBackground(bgItems[ranked[0].i],false);}bgCrawlQueue=sites.map((s,i)=>({id:'global-bg-'+i,url:s[1]})).sort((a,b)=>bgPreferenceWeight(b.url)-bgPreferenceWeight(a.url));setTimeout(crawlNextBackgroundSite,8000);}
 
 /* ===================== 新增行 ===================== */
 function addRow(){
