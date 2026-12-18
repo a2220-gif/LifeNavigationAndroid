@@ -1,6 +1,7 @@
 
 package com.a2220gif.lifenavigation;
 import android.app.Activity;
+import android.graphics.BitmapFactory;
 import android.webkit.JavascriptInterface;
 import android.util.Base64;
 import java.io.OutputStream;
@@ -108,14 +109,14 @@ public class MainActivity extends Activity {
      int status=c.getResponseCode();String type=(c.getContentType()==null?"":c.getContentType().split(";")[0]).toLowerCase();
      if(status<200||status>=300||!type.startsWith("image/"))return;
      InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
-     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length<16)return;
+     while((n=in.read(buf))!=-1){if(bytes.size()+n>5*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length<16)return;BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,bounds);if(bounds.outWidth<450||bounds.outHeight<700||bounds.outHeight<=bounds.outWidth*1.12){runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});return;}
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
      byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();for(byte b:digest)hash.append(String.format("%02x",b));
      File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File dir=new File(base,"图片缓存");if(!dir.exists()&&!dir.mkdirs())return;
      String key=hash.toString();File[] existing=dir.listFiles();String cachedName=key+ext;
      if(existing!=null)for(File f:existing)if(f.getName().startsWith(key+".")){cachedName=f.getName();break;}
      File out=new File(dir,cachedName);if(!out.exists())try(FileOutputStream stream=new FileOutputStream(out)){stream.write(data);}
-     getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString(pageUrl,cachedName).apply();runOnUiThread(()->{if(webView!=null){String cached=getCachedSiteThumbnail(pageUrl);webView.evaluateJavascript("window.__siteThumbCached("+JSONObject.quote(pageUrl)+","+JSONObject.quote(cached)+");",null);}});
+     getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString(pageUrl,cachedName).apply();runOnUiThread(()->{if(webView!=null){String cached=getCachedSiteThumbnail(pageUrl);webView.evaluateJavascript("window.__siteThumbCached("+JSONObject.quote(pageUrl)+","+JSONObject.quote(cached)+");window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",true);",null);}});
     }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}});
    }
    @JavascriptInterface public String getCachedBackgroundImages(){
