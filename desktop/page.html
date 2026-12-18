@@ -86,6 +86,73 @@ td:before{background:linear-gradient(90deg,rgba(8,14,25,.24),rgba(8,14,25,.12) 6
 [data-theme="light"] td:before{background:linear-gradient(90deg,rgba(255,255,255,.20),rgba(255,255,255,.10) 62%,rgba(255,255,255,.04))}
 [data-theme="light"] .site-title,[data-theme="light"] .site-url{text-shadow:0 1px 3px rgba(255,255,255,.85)}
 
+
+/* 2026-12-18: prioritize the global background; make app chrome translucent. */
+html,body{background:transparent!important}
+#globalBackground{z-index:0;background:transparent!important}
+#globalBackground img{opacity:1!important}
+#globalBackground:after{background:rgba(4,9,18,.04)!important}
+header{background:rgba(8,14,25,.10)!important;border-bottom-color:rgba(255,255,255,.16)!important;backdrop-filter:blur(3px)}
+nav{background:transparent!important}
+main{background:transparent!important}
+#listBox.card,#warehouseSection.card,#formBox.card,.card{
+  background:rgba(9,16,29,.10)!important;
+  border-color:rgba(255,255,255,.20)!important;
+  box-shadow:0 5px 20px rgba(0,0,0,.08)!important;
+  backdrop-filter:blur(2px)!important
+}
+tbody tr{
+  background:rgba(8,15,28,.09)!important;
+  border-color:rgba(255,255,255,.24)!important;
+  backdrop-filter:blur(1px)!important
+}
+td:before{background:rgba(5,10,19,.08)!important}
+form input,#searchInput,#warehouseSearch{
+  background:rgba(8,15,28,.16)!important;
+  border-color:rgba(255,255,255,.28)!important;
+  backdrop-filter:blur(2px)
+}
+nav button,.filterBtn,.site-actions button,.site-actions a,
+header button,#warehouseSection button{
+  background:rgba(15,28,48,.22)!important;
+  border-color:rgba(255,255,255,.28)!important;
+  backdrop-filter:blur(3px)
+}
+nav button.active,.filterBtn.active,form button,#exportBtn,#warehouseSection button.primary{
+  background:rgba(45,105,205,.48)!important;
+  border-color:rgba(255,255,255,.32)!important
+}
+.file-item{background:rgba(12,22,39,.16)!important;border-color:rgba(255,255,255,.22)!important;backdrop-filter:blur(2px)}
+.site-live-frame{background:rgba(255,255,255,.92)}
+.site-title,.site-url{ text-shadow:0 1px 4px rgba(0,0,0,.82)!important }
+#bgFeedback button{background:rgba(10,18,32,.24)!important;backdrop-filter:blur(3px)}
+[data-theme="light"] body{background:transparent!important}
+[data-theme="light"] header{background:rgba(245,248,255,.10)!important;border-bottom-color:rgba(255,255,255,.30)!important}
+[data-theme="light"] #globalBackground:after{background:rgba(245,248,255,.035)!important}
+[data-theme="light"] #listBox.card,[data-theme="light"] #warehouseSection.card,
+[data-theme="light"] #formBox.card,[data-theme="light"] .card{
+  background:rgba(255,255,255,.10)!important;border-color:rgba(255,255,255,.32)!important;
+  box-shadow:0 5px 20px rgba(30,50,80,.06)!important
+}
+[data-theme="light"] tbody tr{background:rgba(255,255,255,.10)!important;border-color:rgba(255,255,255,.36)!important}
+[data-theme="light"] td:before{background:rgba(255,255,255,.05)!important}
+[data-theme="light"] form input,[data-theme="light"] #searchInput,[data-theme="light"] #warehouseSearch{
+  background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.42)!important;color:#17243a!important
+}
+[data-theme="light"] nav button,[data-theme="light"] .filterBtn,
+[data-theme="light"] .site-actions button,[data-theme="light"] .site-actions a,
+[data-theme="light"] header button,[data-theme="light"] #warehouseSection button{
+  background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.40)!important;color:#203653!important
+}
+[data-theme="light"] nav button.active,[data-theme="light"] .filterBtn.active,
+[data-theme="light"] form button,[data-theme="light"] #warehouseSection button.primary{
+  background:rgba(55,120,220,.48)!important;color:white!important
+}
+[data-theme="light"] .file-item{background:rgba(255,255,255,.14)!important;border-color:rgba(255,255,255,.34)!important}
+[data-theme="light"] .site-title,[data-theme="light"] .site-url{
+  text-shadow:0 1px 4px rgba(255,255,255,.72)!important
+}
+
 </style>
 </head>
 <body data-theme="dark">
