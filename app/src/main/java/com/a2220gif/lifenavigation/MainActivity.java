@@ -11,7 +11,7 @@ import com.google.mlkit.vision.face.FaceDetectorOptions;
 import com.google.mlkit.vision.pose.Pose;
 import com.google.mlkit.vision.pose.PoseDetection;
 import com.google.mlkit.vision.pose.PoseDetector;
-import com.google.mlkit.vision.pose.PoseDetectorOptions;
+import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions;
 import com.google.mlkit.vision.pose.PoseLandmark;
 import com.google.android.gms.tasks.Tasks;
 import java.util.concurrent.TimeUnit;
@@ -73,8 +73,8 @@ public class MainActivity extends Activity {
    PoseDetectorOptions options=new PoseDetectorOptions.Builder()
     .setDetectorMode(PoseDetectorOptions.SINGLE_IMAGE_MODE).build();
    detector=PoseDetection.getClient(options);
-   java.util.List<Pose> poses=Tasks.await(detector.process(InputImage.fromBitmap(bitmap,0)),15,TimeUnit.SECONDS);
-   for(Pose pose:poses){
+   Pose pose=Tasks.await(detector.process(InputImage.fromBitmap(bitmap,0)),15,TimeUnit.SECONDS);
+   if(pose!=null){
     int confident=0;boolean torsoOrLimb=false;
     for(PoseLandmark point:pose.getAllPoseLandmarks()){
      if(point.getInFrameLikelihood()<0.35f)continue;
