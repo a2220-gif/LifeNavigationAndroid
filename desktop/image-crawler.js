@@ -148,7 +148,7 @@ async function fetchOneImage(imageUrl, referer) {
     const bytes = Buffer.from(await image.arrayBuffer());
     if (!bytes.length || bytes.length > MAX_IMAGE) return null;
     const size = imageDimensions(bytes);
-    if (!size || size.w < 1 || size.h < 1 || size.h <= size.w) return null;
+    if (!size || size.w < 1 || size.h < 1) return null;
     return { data: 'data:' + type + ';base64,' + bytes.toString('base64'), area: size.w * size.h };
   } catch (_) { return null; }
 }
