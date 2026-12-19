@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
  private final ExecutorService crawlerExecutor=Executors.newSingleThreadExecutor();
  private final Set<String> activeCrawlerRequests=java.util.concurrent.ConcurrentHashMap.newKeySet();
  private final Set<String> activeImageDownloads=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ private final Set<String> screenshotCropHashes=java.util.concurrent.ConcurrentHashMap.newKeySet();
  private final Set<String> crawlerNetworkImages=java.util.concurrent.ConcurrentHashMap.newKeySet();
  private final Set<String> crawlerNetworkApis=java.util.concurrent.ConcurrentHashMap.newKeySet();
  private File backgroundCacheDir(){
@@ -309,6 +310,57 @@ public class MainActivity extends Activity {
  }
  // 自适应多页爬取：从入口页扩展到同站高相关相册/分页，边抓取边累计候选；
  // 人脸与人体姿态识别仍在图片落盘前执行，识别反馈决定继续尝试后续候选。
+ // 将动态页面当前视口中真实图片元素/背景元素的可见区域截图并裁剪；只保存独立区域，不保存整页。
+ private void captureCrawlerScreenshotRegions(String pageUrl,String json){
+  if(pageUrl==null||json==null||crawlerWebView==null)return;
+  try{
+   JSONArray regions=new JSONArray(json);
+   mainHandler.post(()->{
+    WebView view=crawlerWebView;if(view==null||view.getWidth()<2||view.getHeight()<2)return;
+    Bitmap frame=null;
+    try{
+     frame=Bitmap.createBitmap(view.getWidth(),view.getHeight(),Bitmap.Config.ARGB_8888);
+     android.graphics.Canvas canvas=new android.graphics.Canvas(frame);view.draw(canvas);
+     final Bitmap captured=frame;
+     float density=getResources().getDisplayMetrics().density;
+     int accepted=0;
+     for(int i=0;i<regions.length()&&accepted<10;i++){
+      JSONObject r=regions.optJSONObject(i);if(r==null)continue;
+      float x=(float)r.optDouble("x",-1)*density,y=(float)r.optDouble("y",-1)*density;
+      float w=(float)r.optDouble("w",0)*density,h=(float)r.optDouble("h",0)*density;
+      int left=Math.max(0,Math.round(x)),top=Math.max(0,Math.round(y));
+      int right=Math.min(captured.getWidth(),Math.round(x+w)),bottom=Math.min(captured.getHeight(),Math.round(y+h));
+      if(right-left<100||bottom-top<100||(long)(right-left)*(bottom-top)<18000)continue;
+      if((double)(right-left)/(bottom-top)>3.2||(double)(right-left)/(bottom-top)<0.28)continue;
+      Bitmap crop=Bitmap.createBitmap(captured,left,top,right-left,bottom-top);
+      java.io.ByteArrayOutputStream outBytes=new java.io.ByteArrayOutputStream();crop.compress(Bitmap.CompressFormat.JPEG,91,outBytes);crop.recycle();
+      byte[] data=outBytes.toByteArray();if(data.length<4000)continue;
+      String hash=sha256Hex(data);if(!screenshotCropHashes.add(hash))continue;
+      accepted++;
+      backgroundExecutor.execute(()->{
+       android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+       try{
+        PersonRecognitionResult result=recognizePerson(data);
+        if(!result.personDetected){saveRejectedRecognitionImage(data,".jpg");backgroundLog("screenshot-crop-no-person","hash="+hash+" page="+pageUrl);return;}
+        File dir=backgroundCacheDir();if(!dir.exists())dir.mkdirs();String name=hash+".jpg";File target=new File(dir,name);
+        if(!target.exists())try(FileOutputStream stream=new FileOutputStream(target)){stream.write(data);}
+        String synthetic="screenshot://"+hash;
+        getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString("image:"+synthetic,name).putString("screenshot:"+hash,name).putString(pageUrl,name).apply();
+        backgroundLog("screenshot-crop-saved","hash="+hash+" bytes="+data.length+" page="+pageUrl);
+        runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(synthetic)+","+JSONObject.quote(pageUrl)+",true);",null);});
+       }catch(Exception e){backgroundLog("screenshot-crop-error","hash="+hash+" error="+e.getClass().getSimpleName());}
+      });
+     }
+     backgroundLog("screenshot-regions-captured","page="+pageUrl+" regions="+regions.length()+" queued="+accepted);
+    }catch(Exception e){backgroundLog("screenshot-frame-error","page="+pageUrl+" error="+e.getClass().getSimpleName());}
+    finally{if(frame!=null&&!frame.isRecycled())frame.recycle();}
+   });
+  }catch(Exception e){backgroundLog("screenshot-regions-parse-error","page="+pageUrl+" error="+e.getClass().getSimpleName());}
+ }
+ private String sha256Hex(byte[] data)throws Exception{
+  byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder out=new StringBuilder();
+  for(byte b:digest)out.append(String.format("%02x",b));return out.toString();
+ }
  // 隐藏 WebView 动态渲染：执行页面原有脚本，并通过分段滚动触发懒加载。
  // 不模拟点击、不提交表单、不绕过登录或站点访问控制。
  private String renderPageForCrawler(String pageUrl){
@@ -535,7 +587,7 @@ public class MainActivity extends Activity {
  private void showAndroidPreview(String title,String url){if(url==null||(!url.startsWith("https://")&&!url.startsWith("http://")))return;previewTitle.setText(title==null||title.trim().isEmpty()?url:title);previewContainer.setVisibility(View.VISIBLE);previewContainer.bringToFront();previewWebView.stopLoading();previewWebView.loadUrl(url);}
  private void closeAndroidPreview(){if(previewWebView!=null){previewWebView.stopLoading();previewWebView.loadUrl("about:blank");}if(previewContainer!=null)previewContainer.setVisibility(View.GONE);}
  @Override protected void onCreate(Bundle state){
-  super.onCreate(state);backgroundCacheDir().mkdirs();new File(backgroundCacheDir(),"未通过识别").mkdirs();webView=new WebView(this);rootLayout=new FrameLayout(this);rootLayout.addView(webView,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));setContentView(rootLayout);setupAndroidPreview();crawlerWebView=new WebView(this);crawlerWebView.setAlpha(0f);crawlerWebView.setVisibility(View.GONE);crawlerWebView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);crawlerWebView.setClickable(false);crawlerWebView.setFocusable(false);rootLayout.addView(crawlerWebView,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));WebSettings cs=crawlerWebView.getSettings();cs.setJavaScriptEnabled(true);cs.setDomStorageEnabled(true);cs.setDatabaseEnabled(true);cs.setLoadsImagesAutomatically(true);cs.setBlockNetworkImage(false);cs.setUserAgentString("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(crawlerWebView,true);WebSettings s=webView.getSettings();
+  super.onCreate(state);backgroundCacheDir().mkdirs();new File(backgroundCacheDir(),"未通过识别").mkdirs();webView=new WebView(this);rootLayout=new FrameLayout(this);rootLayout.addView(webView,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));setContentView(rootLayout);setupAndroidPreview();crawlerWebView=new WebView(this);crawlerWebView.setAlpha(0f);crawlerWebView.setVisibility(View.GONE);crawlerWebView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);crawlerWebView.setClickable(false);crawlerWebView.setFocusable(false);rootLayout.addView(crawlerWebView,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));crawlerWebView.addJavascriptInterface(new Object(){@JavascriptInterface public void captureImageRegions(String pageUrl,String json){captureCrawlerScreenshotRegions(pageUrl,json);}},"CrawlerCapture");WebSettings cs=crawlerWebView.getSettings();cs.setJavaScriptEnabled(true);cs.setDomStorageEnabled(true);cs.setDatabaseEnabled(true);cs.setLoadsImagesAutomatically(true);cs.setBlockNetworkImage(false);cs.setUserAgentString("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(crawlerWebView,true);WebSettings s=webView.getSettings();
   s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setDatabaseEnabled(true);s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(true);s.setLoadsImagesAutomatically(true);s.setLoadWithOverviewMode(true);s.setUseWideViewPort(true);
   webView.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();String scheme=u.getScheme();if("http".equals(scheme)||"https".equals(scheme)){v.loadUrl(u.toString());return true;}return false;}});
   webView.addJavascriptInterface(new Object(){
