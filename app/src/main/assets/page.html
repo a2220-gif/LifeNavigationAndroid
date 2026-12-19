@@ -173,6 +173,11 @@ header #menuToggle{margin-left:auto;flex:0 0 42px;font-size:1.35rem;letter-spaci
 <div id="quickAddMenu" aria-hidden="true">
   <div class="quick-add-heading"><strong>新增网址</strong><button id="menuClose" type="button" aria-label="关闭">✕</button></div>
   <section class="quick-add-section">
+    <h2>背景图片</h2>
+    <button id="importBackgroundImages" type="button">导入本地图片</button>
+    <small>可多选手机中的图片，导入后自动加入背景图片缓存。</small>
+  </section>
+  <section class="quick-add-section">
     <h2>图片库</h2>
     <form id="addForm" onsubmit="event.preventDefault(); addRow();">
       <label>网站名称：<input type="text" id="addName" placeholder="例如：图片网站名称" required></label>
@@ -342,6 +347,7 @@ window.__bgImageCached=function(imageUrl,pageUrl,ok){const site=bgCrawlQueue.fin
 window.__bgCandidates=function(id,json){const site=bgCrawlQueue.find(x=>x.id===id);if(!site)return;try{site.candidates=JSON.parse(json)||[];}catch(_){site.candidates=[];}site.candidateIndex=0;site.acceptedCount=0;tryNextAndroidCandidate(site);};
 function crawlNextBackgroundSite(){if(bgCrawlBusy||bgCrawlPos>=bgCrawlQueue.length)return;if(Date.now()<bgUserActiveUntil){setTimeout(crawlNextBackgroundSite,1000);return;}const item=bgCrawlQueue[bgCrawlPos++];if(bgRejected(item.url)){setTimeout(crawlNextBackgroundSite,100);return;}bgCrawlBusy=true;if(window.AndroidBridge&&AndroidBridge.requestImageCandidates){AndroidBridge.requestImageCandidates(item.url,item.id);return;}if(window.DesktopBridge&&DesktopBridge.fetchBackgroundImage){DesktopBridge.fetchBackgroundImage(item.url).then(data=>{if(data&&!bgRejected(item.url)){DesktopBridge.saveBackgroundImage(data,item.url);setGlobalBackground({source:data,sourceUrl:item.url,siteUrl:item.url});}}).catch(()=>{}).finally(()=>{bgCrawlBusy=false;setTimeout(crawlNextBackgroundSite,1000);});return;}bgCrawlBusy=false;}
 async function initGlobalBackground(){if(bgInitialized)return;bgInitialized=true;let cached=[];if(window.AndroidBridge&&AndroidBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(AndroidBridge.getCachedBackgroundImages());else if(window.DesktopBridge&&DesktopBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(await DesktopBridge.getCachedBackgroundImages());const valid=[];for(const x of cached){if(x&&x.source&&!bgRejected(x.siteUrl)&&await bgImageMatchesOrientation(x.source))valid.push(x);}valid.forEach(x=>bgItems.push({source:x.source,sourceUrl:x.siteUrl||'',siteUrl:x.siteUrl||''}));if(bgItems.length){const ranked=bgItems.map((x,i)=>({i,weight:bgPreferenceWeight(x.sourceUrl||x.siteUrl||'')})).sort((a,b)=>b.weight-a.weight);setGlobalBackground(bgItems[ranked[0].i],false);}bgCrawlQueue=sites.map((s,i)=>({id:'global-bg-'+i,url:s[1]})).sort((a,b)=>bgPreferenceWeight(b.url)-bgPreferenceWeight(a.url));setTimeout(crawlNextBackgroundSite,8000);}
+window.__refreshCachedBackgrounds=function(){bgInitialized=false;bgItems=[];initGlobalBackground();};
 
 /* ===================== 新增行 ===================== */
 function addRow(){
@@ -389,6 +395,7 @@ const menuToggle=document.getElementById('menuToggle');
 function openQuickAddMenu(){quickAddMenu.classList.add('open');quickAddMenu.setAttribute('aria-hidden','false');menuToggle.setAttribute('aria-expanded','true');}
 function closeQuickAddMenu(){if(!quickAddMenu)return;quickAddMenu.classList.remove('open');quickAddMenu.setAttribute('aria-hidden','true');menuToggle.setAttribute('aria-expanded','false');}
 menuToggle.addEventListener('click',()=>quickAddMenu.classList.contains('open')?closeQuickAddMenu():openQuickAddMenu());
+document.getElementById('importBackgroundImages').addEventListener('click',()=>{if(window.AndroidBridge&&AndroidBridge.importLocalBackgroundImages){AndroidBridge.importLocalBackgroundImages();closeQuickAddMenu();}else alert('本地图片导入仅支持安卓端');});
 document.getElementById('menuClose').addEventListener('click',closeQuickAddMenu);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeQuickAddMenu();});
 document.addEventListener('click',e=>{if(quickAddMenu.classList.contains('open')&&!quickAddMenu.contains(e.target)&&!menuToggle.contains(e.target))closeQuickAddMenu();});
