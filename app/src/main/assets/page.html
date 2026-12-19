@@ -321,7 +321,7 @@ function siteCard([name,url,type]){
   const actions=document.createElement('div');actions.className='site-actions';
   if(androidPreview){const preview=document.createElement('button');preview.type='button';preview.textContent='网页预览';preview.addEventListener('click',()=>AndroidBridge.openWebPreview(name,url));actions.append(preview);}
   const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='浏览器打开';
-  actions.append(open);
+  if(!androidPreview)actions.append(open);
   const del=document.createElement('button');del.className='delBtn';del.type='button';del.textContent='删除';del.addEventListener('click',()=>deleteRow(name));
   actions.append(del);td.append(title,link,actions);tr.appendChild(td);return tr;
 }
