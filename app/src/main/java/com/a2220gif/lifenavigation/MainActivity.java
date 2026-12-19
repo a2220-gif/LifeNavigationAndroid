@@ -185,6 +185,7 @@ public class MainActivity extends Activity {
  }
  private JSONArray extractImages(String html,String pageUrl){
   java.util.Map<String,Integer> ranked=new java.util.HashMap<>();
+  extractJsonBlocks(html,pageUrl,ranked);
   Pattern attr=Pattern.compile("([\\w:-]+)\\s*=\\s*(?:\\\"([^\\\"]*)\\\"|'([^']*)'|([^\\s>]+))");
   Pattern tags=Pattern.compile("<(?:img|source|meta|link|video|a)\\b[^>]*>",Pattern.CASE_INSENSITIVE);
   Matcher tag=tags.matcher(html);
@@ -212,6 +213,32 @@ public class MainActivity extends Activity {
   ArrayList<java.util.Map.Entry<String,Integer>> sorted=new ArrayList<>(ranked.entrySet());
   sorted.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));
   JSONArray out=new JSONArray();for(java.util.Map.Entry<String,Integer> item:sorted){out.put(item.getKey());if(out.length()>=300)break;}return out;
+ }
+ private void collectJsonImageCandidates(Object node,String pageUrl,java.util.Map<String,Integer> ranked,String parentKey,int depth){
+  if(node==null||depth>14)return;
+  if(node instanceof JSONObject){
+   JSONObject obj=(JSONObject)node;java.util.Iterator<String> keys=obj.keys();
+   while(keys.hasNext()){String key=keys.next();String lower=key.toLowerCase(java.util.Locale.ROOT);Object value=obj.opt(key);
+    boolean imageContext=lower.matches("(?s).*(image|photo|picture|media|thumbnail|poster|cover|avatar|src|original|large|full|contenturl|fileurl).*");
+    collectJsonImageCandidates(value,pageUrl,ranked,lower,depth+1);
+   }
+  }else if(node instanceof JSONArray){
+   JSONArray arr=(JSONArray)node;for(int i=0;i<arr.length()&&i<5000;i++)collectJsonImageCandidates(arr.opt(i),pageUrl,ranked,parentKey,depth+1);
+  }else if(node instanceof String){
+   String value=((String)node).trim();String key=String.valueOf(parentKey).toLowerCase(java.util.Locale.ROOT);
+   boolean imageKey=key.matches("(?s).*(image|photo|picture|media|thumbnail|poster|cover|avatar|src|original|large|full|contenturl|fileurl).*");
+   boolean imageUrl=value.matches("(?is)^https?://[^\\s<>\\\"']{8,2000}\\.(?:jpe?g|png|webp|gif|avif|bmp)(?:[?#].*)?$");
+   if(imageKey||imageUrl){Set<String> one=new LinkedHashSet<>();addImageCandidate(one,pageUrl,value);for(String url:one)ranked.merge(url,imageRelevance(parentKey,url),Math::max);}
+  }
+ }
+ private void extractJsonBlocks(String text,String pageUrl,java.util.Map<String,Integer> ranked){
+  if(text==null||text.isEmpty())return;
+  String trimmed=text.trim();
+  if(trimmed.startsWith("{")||trimmed.startsWith("[")){
+   try{Object root=new org.json.JSONTokener(trimmed).nextValue();collectJsonImageCandidates(root,pageUrl,ranked,"",0);}catch(Exception ignored){}
+  }
+  Matcher scripts=Pattern.compile("(?is)<script\\b[^>]*>(.*?)</script>").matcher(text);
+  int count=0;while(scripts.find()&&count++<80){String block=scripts.group(1).trim();if(block.startsWith("{")||block.startsWith("[")){try{Object root=new org.json.JSONTokener(block).nextValue();collectJsonImageCandidates(root,pageUrl,ranked,"",0);}catch(Exception ignored){}}}
  }
  private void addImageCandidate(Set<String> found,String pageUrl,String value){
   if(value==null)return;String v=value.trim().replace("&amp;","&");
@@ -260,13 +287,16 @@ public class MainActivity extends Activity {
   sorted.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));
   ArrayList<String> out=new ArrayList<>();for(java.util.Map.Entry<String,Integer> e:sorted){out.add(e.getKey());if(out.size()>=120)break;}return out;
  }
- private String downloadHtmlPage(String pageUrl){
+ private String downloadHtmlPage(String pageUrl){return downloadHtmlPage(pageUrl,null);}
+ private String downloadHtmlPage(String pageUrl,String referer){
   HttpURLConnection c=null;
   try{
    URL u=new URL(pageUrl);if(!"https".equalsIgnoreCase(u.getProtocol())&&!"http".equalsIgnoreCase(u.getProtocol()))return null;
    c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(6000);c.setReadTimeout(7000);c.setInstanceFollowRedirects(true);
-   c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");
-   c.setRequestProperty("Accept","text/html,application/xhtml+xml,application/json;q=0.8");
+   c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36");
+   c.setRequestProperty("Accept","text/html,application/xhtml+xml,application/json,application/ld+json,text/javascript,*/*;q=0.8");
+   c.setRequestProperty("Accept-Language","ja-JP,ja;q=0.9,en-US;q=0.8,zh-CN;q=0.7");
+   if(referer!=null&&!referer.isEmpty())c.setRequestProperty("Referer",referer);
    String pageCookie=CookieManager.getInstance().getCookie(pageUrl);if(pageCookie!=null&&!pageCookie.isEmpty())c.setRequestProperty("Cookie",pageCookie);
    int status=c.getResponseCode();String type=c.getContentType();
    backgroundLog("ai-crawler-page","url="+pageUrl+" status="+status+" type="+type);
@@ -304,7 +334,7 @@ public class MainActivity extends Activity {
       @Override public void onPageFinished(WebView view,String url){
        super.onPageFinished(view,url);
        
-       view.evaluateJavascript("(function(){var n=0;function step(){var h=Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);window.scrollTo(0,Math.min(h,(n+1)*Math.max(500,window.innerHeight*0.85)));n++;if(n<4)setTimeout(step,300);else setTimeout(function(){window.scrollTo(0,0);},180);}step();})()",null);
+       view.evaluateJavascript("(function(){var n=0;function step(){var h=Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);window.scrollTo(0,Math.min(h,(n+1)*Math.max(500,window.innerHeight*0.85)));n++;if(n<10)setTimeout(step,420);else setTimeout(function(){window.scrollTo(0,0);},250);}step();})()",null);
        mainHandler.postDelayed(()->{
         try{
          view.evaluateJavascript("(function(){var u=new Set();function add(x){if(x&&typeof x==='string'&&/^https?:/i.test(x))u.add(x);}try{document.querySelectorAll('img').forEach(e=>{add(e.currentSrc);add(e.src);});document.querySelectorAll('source').forEach(e=>{add(e.src);});document.querySelectorAll('video').forEach(e=>{add(e.poster);});document.querySelectorAll('[style*=background],[class*=bg],[id*=bg],[class*=photo],[class*=gallery],[class*=image]').forEach((e,i)=>{if(i>=500)return;var b=getComputedStyle(e).backgroundImage;if(b&&b!=='none'){var m=b.matchAll(/url\\(['\\x22]?([^'\\x22)]+)['\\x22]?\\)/g);for(var x of m)add(x[1]);}});performance.getEntriesByType('resource').forEach(e=>{if(/\\.(jpe?g|png|webp|gif|avif)(?:[?#]|$)/i.test(e.name))add(e.name);});}catch(e){}return JSON.stringify({html:document.documentElement?document.documentElement.outerHTML:'',urls:Array.from(u)});})()",value->{
@@ -324,13 +354,13 @@ public class MainActivity extends Activity {
           latch.countDown();
          });
         }catch(Exception e){latch.countDown();}
-       },1900);
+       },4800);
       }
      });
      crawlerWebView.loadUrl(pageUrl);
     }catch(Exception e){backgroundLog("ai-crawler-render-start-error","url="+pageUrl+" error="+e.getMessage());latch.countDown();}
    });
-   try{if(!latch.await(8,TimeUnit.SECONDS))backgroundLog("ai-crawler-render-timeout","url="+pageUrl+" waitMs=8000");}
+   try{if(!latch.await(14,TimeUnit.SECONDS))backgroundLog("ai-crawler-render-timeout","url="+pageUrl+" waitMs=14000");}
    catch(InterruptedException e){Thread.currentThread().interrupt();}
    finally{runOnUiThread(()->{if(crawlerWebView!=null)crawlerWebView.setVisibility(View.GONE);});}
    return result[0];
@@ -436,7 +466,7 @@ public class MainActivity extends Activity {
      String html=downloadHtmlPage(current);if(html==null)html="";
      JSONArray extracted=extractImages(html,current);
      // 先处理静态HTML；只有候选不足时才启动昂贵的WebView动态渲染。
-     if(extracted.length()<30&&renderAttempts<10&&System.currentTimeMillis()<deadline){
+     if(extracted.length()<80&&renderAttempts<18&&System.currentTimeMillis()<deadline){
       renderAttempts++;String rendered=renderPageForCrawler(current);
       if(rendered!=null&&!rendered.isEmpty()){
        html=html+" "+rendered;
@@ -444,8 +474,8 @@ public class MainActivity extends Activity {
        int apiFetched=0;
        while(apiResources.find()&&apiFetched<12){
         String apiUrl=apiResources.group(1).replace("&amp;","&");
-        String apiBody=downloadHtmlPage(apiUrl);
-        if(apiBody!=null){html=html+" "+apiBody;apiFetched++;}
+        String apiBody=downloadHtmlPage(apiUrl,current);
+        if(apiBody!=null){html=html+" "+apiBody;JSONArray apiImages=extractImages(apiBody,apiUrl);for(int ai=0;ai<apiImages.length()&&candidates.size()<2200;ai++){String image=apiImages.optString(ai,"");if(!image.isEmpty()&&!candidates.containsKey(image)){String known=imageState.getString("image:"+image,null);if(known==null||!new File(backgroundCacheDir(),known).isFile())if(!"rejected".equals(imageState.getString("rejected:"+image,null)))candidates.put(image,imageRelevance(apiBody.substring(0,Math.min(500,apiBody.length())),image));}}apiFetched++;}
        }
        backgroundLog("ai-crawler-render-success","url="+current+" renderedChars="+rendered.length()+" networkImages="+crawlerNetworkImages.size()+" apiResources="+apiFetched);
        extracted=extractImages(html,current);
