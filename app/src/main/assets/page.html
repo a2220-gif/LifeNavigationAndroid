@@ -530,3 +530,49 @@ body{touch-action:manipulation}
 </style>
 
 <style id="center-site-name-and-url">.site-title,.site-url{text-align:center!important;margin-left:auto!important;margin-right:auto!important}</style>
+
+<style id="transparent-ui-and-crisp-background-20261219">
+/* 透明化界面装饰层：保留背景图片、文字与图片内容本身。 */
+html,body,header,nav,main,#listBox,#photosSection,#videoSection,
+.card,tbody,tr,td,td:before,.file-item,.quick-add-section,
+#quickAddMenu,.quick-add-heading,.cache-viewer-panel,
+.cache-image-card,.cache-image-info,#backgroundCacheViewer,
+#bgSwitchStatus,#bgFeedback,
+button,a.site-actions, .site-actions button,.site-actions a,
+nav button,.filterBtn,header button,
+form input,#searchInput,#warehouseSearch,
+form button,#exportBtn,#warehouseSection button,
+.quick-add-heading button,.quick-add-section form button,
+.cache-viewer-heading button {
+  background-color:transparent!important;
+  background-image:none!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.card,#listBox.card,#warehouseSection.card,#formBox.card,
+tbody tr,.file-item,.cache-image-card,
+#quickAddMenu,.cache-viewer-panel,
+header,nav,button,.site-actions button,.site-actions a,
+form input,#searchInput,#warehouseSearch {
+  border-color:transparent!important;
+}
+td:before{display:none!important}
+#globalBackground,#globalBackgroundImage{
+  opacity:1!important;
+  filter:none!important;
+  -webkit-filter:none!important;
+}
+#globalBackgroundImage{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center center;
+  image-rendering:auto;
+  transform:translateZ(0);
+  backface-visibility:hidden;
+}
+.cache-image-card img{opacity:1!important;filter:none!important}
+.site-title,.site-url{opacity:1!important}
+</style>
