@@ -71,6 +71,8 @@ public class MainActivity extends Activity {
  private final ExecutorService crawlerExecutor=Executors.newSingleThreadExecutor();
  private final Set<String> activeCrawlerRequests=java.util.concurrent.ConcurrentHashMap.newKeySet();
  private final Set<String> activeImageDownloads=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ private final Set<String> crawlerNetworkImages=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ private final Set<String> crawlerNetworkApis=java.util.concurrent.ConcurrentHashMap.newKeySet();
  private File backgroundCacheDir(){
   File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);
   if(base==null)base=getFilesDir();
@@ -264,9 +266,10 @@ public class MainActivity extends Activity {
    c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(6000);c.setReadTimeout(7000);c.setInstanceFollowRedirects(true);
    c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");
    c.setRequestProperty("Accept","text/html,application/xhtml+xml,application/json;q=0.8");
+   String pageCookie=CookieManager.getInstance().getCookie(pageUrl);if(pageCookie!=null&&!pageCookie.isEmpty())c.setRequestProperty("Cookie",pageCookie);
    int status=c.getResponseCode();String type=c.getContentType();
    backgroundLog("ai-crawler-page","url="+pageUrl+" status="+status+" type="+type);
-   if(status<200||status>=300||type==null||(!type.toLowerCase().contains("html")&&!type.toLowerCase().contains("xhtml")))return null;
+   if(status<200||status>=300||type==null||(!type.toLowerCase().contains("html")&&!type.toLowerCase().contains("xhtml")&&!type.toLowerCase().contains("json")&&!type.toLowerCase().contains("javascript")))return null;
    InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
    while((n=in.read(buf))!=-1){if(bytes.size()+n>2*1024*1024)break;bytes.write(buf,0,n);}in.close();
    return new String(bytes.toByteArray(),"UTF-8");
@@ -283,10 +286,20 @@ public class MainActivity extends Activity {
    final String[] result=new String[]{null};
    runOnUiThread(()->{
     if(crawlerWebView==null){latch.countDown();return;}
+    crawlerNetworkImages.clear();crawlerNetworkApis.clear();
     try{
      crawlerWebView.setVisibility(View.VISIBLE);
      crawlerWebView.stopLoading();
      crawlerWebView.setWebViewClient(new WebViewClient(){
+      @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
+       try{
+        String resource=request.getUrl().toString(),lower=resource.toLowerCase();
+        String accept=request.getRequestHeaders()==null?"":String.valueOf(request.getRequestHeaders().get("Accept")).toLowerCase();
+        if(accept.contains("image/")||lower.matches("(?is).*\\.(?:jpe?g|png|webp|gif|avif|bmp|svg)(?:[?#].*)?$"))crawlerNetworkImages.add(resource);
+        else if(accept.contains("application/json")||accept.contains("text/json")||lower.matches("(?is).*(?:\\.json(?:[?#].*)?|/api(?:/|\\?|$).*|/graphql(?:[/?].*)?|/ajax(?:/|\\?|$).*|/wp-json(?:/|\\?).*)"))crawlerNetworkApis.add(resource);
+       }catch(Exception ignored){}
+       return super.shouldInterceptRequest(view,request);
+      }
       @Override public void onPageFinished(WebView view,String url){
        super.onPageFinished(view,url);
        
@@ -302,6 +315,8 @@ public class MainActivity extends Activity {
             if(urls!=null)for(int i=0;i<urls.length();i++){
              String u=urls.optString(i,"");if(u.startsWith("http://")||u.startsWith("https://"))html+="<img src=\""+u.replace("&","&amp;").replace("\"","&quot;")+"\">";
             }
+            for(String u:crawlerNetworkImages)if(u.startsWith("http://")||u.startsWith("https://"))html+="<img src=\""+u.replace("&","&amp;").replace("\"","&quot;")+"\">";
+            for(String u:crawlerNetworkApis)if(u.startsWith("http://")||u.startsWith("https://"))html+="<meta name=\"lifenav-api\" content=\""+u.replace("&","&amp;").replace("\"","&quot;")+"\">";
             result[0]=html;
            }
           }catch(Exception e){backgroundLog("ai-crawler-render-error","url="+pageUrl+" error="+e.getMessage());}
@@ -423,7 +438,15 @@ public class MainActivity extends Activity {
      if(extracted.length()<30&&renderAttempts<10&&System.currentTimeMillis()<deadline){
       renderAttempts++;String rendered=renderPageForCrawler(current);
       if(rendered!=null&&!rendered.isEmpty()){
-       html=html+" "+rendered;backgroundLog("ai-crawler-render-success","url="+current+" renderedChars="+rendered.length());
+       html=html+" "+rendered;
+       Matcher apiResources=Pattern.compile("(?is)<meta\\s+name=\\"lifenav-api\\"\\s+content=\\"([^\\\" ]+)\\"").matcher(rendered);
+       int apiFetched=0;
+       while(apiResources.find()&&apiFetched<12){
+        String apiUrl=apiResources.group(1).replace("&amp;","&");
+        String apiBody=downloadHtmlPage(apiUrl);
+        if(apiBody!=null){html=html+" "+apiBody;apiFetched++;}
+       }
+       backgroundLog("ai-crawler-render-success","url="+current+" renderedChars="+rendered.length()+" networkImages="+crawlerNetworkImages.size()+" apiResources="+apiFetched);
        extracted=extractImages(html,current);
       }
      }
