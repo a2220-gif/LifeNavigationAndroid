@@ -629,3 +629,68 @@ header #menuToggle{
   color:#fff!important;
 }
 </style>
+
+
+<style id="quick-menu-opacity-fix-20261219">
+/* 菜单面板及内部内容保持高不透明度，避免背景图透出干扰阅读。 */
+#quickAddMenu{
+  background:#0a1220!important;
+  background-color:#0a1220!important;
+  background-image:none!important;
+  opacity:1!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  border:1px solid #526783!important;
+  box-shadow:0 16px 48px #000!important;
+  color:#eef4ff!important
+}
+#quickAddMenu .quick-add-heading,
+#quickAddMenu .quick-add-section{
+  background:#0d192b!important;
+  background-color:#0d192b!important;
+  background-image:none!important;
+  opacity:1!important
+}
+#quickAddMenu input,
+#quickAddMenu select,
+#quickAddMenu textarea{
+  background:#17263c!important;
+  background-color:#17263c!important;
+  color:#f4f7ff!important;
+  border:1px solid #526783!important;
+  opacity:1!important
+}
+#quickAddMenu button{
+  opacity:1!important;
+  color:#fff!important
+}
+#quickAddMenu .quick-add-heading button{
+  background:#263951!important;
+  background-color:#263951!important;
+  border:1px solid #607894!important
+}
+#quickAddMenu .quick-add-section form button{
+  background:#245db5!important;
+  background-color:#245db5!important
+}
+[data-theme="light"] #quickAddMenu{
+  background:#f5f8ff!important;
+  background-color:#f5f8ff!important;
+  color:#1c2940!important;
+  border-color:#cbd7e8!important;
+  box-shadow:0 16px 48px #0005!important
+}
+[data-theme="light"] #quickAddMenu .quick-add-heading,
+[data-theme="light"] #quickAddMenu .quick-add-section{
+  background:#e8eef8!important;
+  background-color:#e8eef8!important
+}
+[data-theme="light"] #quickAddMenu input,
+[data-theme="light"] #quickAddMenu select,
+[data-theme="light"] #quickAddMenu textarea{
+  background:#fff!important;
+  background-color:#fff!important;
+  color:#1c2940!important;
+  border-color:#c4d0e2!important
+}
+</style>
