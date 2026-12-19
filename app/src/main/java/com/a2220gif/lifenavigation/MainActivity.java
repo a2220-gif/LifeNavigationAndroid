@@ -239,7 +239,8 @@ public class MainActivity extends Activity {
     if(path.matches(".*/(?:login|logout|register|signup|cart|checkout|account|search)(?:/.*)?"))continue;
     String target=u.getProtocol()+"://"+u.getAuthority()+u.getPath()+(u.getQuery()==null?"":"?"+u.getQuery());
     int score=crawlPageRelevance(tag+" "+linkText+" "+target);
-    if(score<=0){int depth=target.split("/").length;score=depth<=6?3:1;}\n    if(!target.toLowerCase().matches(".*(?:\\.pdf|\\.zip|\\.mp4|\\.mp3|\\.css|\\.js)(?:$|\\?).*"))found.merge(target,score,Math::max);
+    if(score<=0){int depth=target.split("/").length;score=depth<=6?3:1;}
+    if(!target.toLowerCase().matches(".*(?:\\.pdf|\\.zip|\\.mp4|\\.mp3|\\.css|\\.js)(?:$|\\?).*"))found.merge(target,score,Math::max);
    }catch(Exception ignored){}
   }
   // 同站 iframe 也可能承载相册或图片列表。
