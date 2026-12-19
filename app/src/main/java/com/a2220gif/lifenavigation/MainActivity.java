@@ -239,7 +239,7 @@ public class MainActivity extends Activity {
     if(path.matches(".*/(?:login|logout|register|signup|cart|checkout|account|search)(?:/.*)?"))continue;
     String target=u.getProtocol()+"://"+u.getAuthority()+u.getPath()+(u.getQuery()==null?"":"?"+u.getQuery());
     int score=crawlPageRelevance(tag+" "+linkText+" "+target);
-    if(score>0)found.merge(target,score,Math::max);
+    if(score<=0){int depth=target.split("/").length;score=depth<=6?3:1;}\n    if(!target.toLowerCase().matches(".*(?:\\.pdf|\\.zip|\\.mp4|\\.mp3|\\.css|\\.js)(?:$|\\?).*"))found.merge(target,score,Math::max);
    }catch(Exception ignored){}
   }
   // 同站 iframe 也可能承载相册或图片列表。
@@ -251,7 +251,7 @@ public class MainActivity extends Activity {
   }
   ArrayList<java.util.Map.Entry<String,Integer>> sorted=new ArrayList<>(found.entrySet());
   sorted.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));
-  ArrayList<String> out=new ArrayList<>();for(java.util.Map.Entry<String,Integer> e:sorted){out.add(e.getKey());if(out.size()>=60)break;}return out;
+  ArrayList<String> out=new ArrayList<>();for(java.util.Map.Entry<String,Integer> e:sorted){out.add(e.getKey());if(out.size()>=120)break;}return out;
  }
  private String downloadHtmlPage(String pageUrl){
   HttpURLConnection c=null;
@@ -337,6 +337,52 @@ public class MainActivity extends Activity {
   finally{if(probe!=null)probe.disconnect();}
   return null;
  }
+ // 从 robots.txt 和常见 sitemap 入口发现深层页面；只读取公开站点地图，不绕过访问控制。
+ private ArrayList<String> discoverSitemapPages(String pageUrl){
+  LinkedHashSet<String> sitemapUrls=new LinkedHashSet<>();
+  LinkedHashSet<String> pageUrls=new LinkedHashSet<>();
+  ArrayList<String> queue=new ArrayList<>();
+  try{
+   URL base=new URL(pageUrl);String scheme=base.getProtocol(),authority=base.getAuthority();
+   String host=base.getHost().toLowerCase();String rootHost=host.startsWith("www.")?host.substring(4):host;
+   String origin=scheme+"://"+authority;
+   queue.add(origin+"/robots.txt");
+   queue.add(origin+"/sitemap.xml");queue.add(origin+"/sitemap_index.xml");queue.add(origin+"/wp-sitemap.xml");
+   for(int qi=0;qi<queue.size()&&qi<8;qi++){
+    String resource=queue.get(qi);if(!sitemapUrls.add(resource))continue;
+    HttpURLConnection c=null;
+    try{
+     URL u=new URL(resource);c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(4000);c.setReadTimeout(5000);c.setInstanceFollowRedirects(true);
+     c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");
+     c.setRequestProperty("Accept","text/plain,application/xml,text/xml,*/*");
+     int status=c.getResponseCode();if(status<200||status>=300)continue;
+     try(InputStream in=c.getInputStream()){
+      java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
+      while((n=in.read(buf))!=-1){if(bytes.size()+n>2*1024*1024)break;bytes.write(buf,0,n);}
+      String body=new String(bytes.toByteArray(),"UTF-8");
+      Matcher sm=Pattern.compile("(?im)^\\s*Sitemap:\\s*(https?://\\S+)").matcher(body);
+      while(sm.find()&&queue.size()<8)queue.add(sm.group(1).trim());
+      Matcher loc=Pattern.compile("(?is)<loc>\\s*(.*?)\\s*</loc>").matcher(body);
+      while(loc.find()){
+       String value=loc.group(1).replace("&amp;","&").replace("&quot;","\\\"").trim();
+       try{
+        URL target=new URL(value);String th=target.getHost().toLowerCase();
+        if(!("http".equalsIgnoreCase(target.getProtocol())||"https".equalsIgnoreCase(target.getProtocol())))continue;
+        if(!(th.equals(rootHost)||th.endsWith("."+rootHost)||rootHost.endsWith("."+th)))continue;
+        String clean=target.toString().replaceAll("#.*$","");
+        if(clean.toLowerCase().matches(".*(?:sitemap[^/]*\\.xml)(?:\\?.*)?$")){if(queue.size()<8)queue.add(clean);}
+        else if(pageUrls.size()<500)pageUrls.add(clean);
+       }catch(Exception ignored){}
+      }
+     }
+    }catch(Exception e){backgroundLog("ai-crawler-sitemap-error","url="+resource+" error="+e.getClass().getSimpleName());}
+    finally{if(c!=null)c.disconnect();}
+   }
+  }catch(Exception e){backgroundLog("ai-crawler-sitemap-error","error="+e.getClass().getSimpleName());}
+  ArrayList<String> out=new ArrayList<>(pageUrls);
+  backgroundLog("ai-crawler-sitemap-found","pages="+out.size()+" resources="+sitemapUrls.size());
+  return out;
+ }
  private void fetchImages(String pageUrl,String requestId){
   String requestKey=pageUrl==null?"":pageUrl.trim().replaceAll("#.*$","");
   if(requestKey.isEmpty())return;
@@ -361,14 +407,14 @@ public class MainActivity extends Activity {
     ArrayList<String> frontier=new ArrayList<>();frontier.add(requestKey);
     java.util.LinkedHashMap<String,Integer> candidates=new java.util.LinkedHashMap<>();
     android.content.SharedPreferences imageState=getSharedPreferences("image_cache_index",MODE_PRIVATE);
-    long deadline=started+120000;int pages=0,renderAttempts=0;
-    while(!frontier.isEmpty()&&pages<12&&System.currentTimeMillis()<deadline&&candidates.size()<600){
+    long deadline=started+180000;int pages=0,renderAttempts=0;
+    while(!frontier.isEmpty()&&pages<30&&System.currentTimeMillis()<deadline&&candidates.size()<1200){
      String current=frontier.remove(0);if(current==null||!visited.add(current))continue;pages++;
      backgroundLog("ai-crawler-visit","page="+pages+" url="+current);
      String html=downloadHtmlPage(current);if(html==null)html="";
      JSONArray extracted=extractImages(html,current);
      // 先处理静态HTML；只有候选不足时才启动昂贵的WebView动态渲染。
-     if(extracted.length()<20&&renderAttempts<6&&System.currentTimeMillis()<deadline){
+     if(extracted.length()<30&&renderAttempts<10&&System.currentTimeMillis()<deadline){
       renderAttempts++;String rendered=renderPageForCrawler(current);
       if(rendered!=null&&!rendered.isEmpty()){
        html=html+" "+rendered;backgroundLog("ai-crawler-render-success","url="+current+" renderedChars="+rendered.length());
@@ -377,7 +423,7 @@ public class MainActivity extends Activity {
      }
      if(html.isEmpty()&&extracted.length()==0)continue;
      int skippedKnown=0;
-     for(int i=0;i<extracted.length()&&candidates.size()<240;i++){
+     for(int i=0;i<extracted.length()&&candidates.size()<1000;i++){
       String image=extracted.optString(i,"");if(image.isEmpty())continue;
       String known=imageState.getString("image:"+image,null);
       if(known!=null&&new File(backgroundCacheDir(),known).isFile()){skippedKnown++;continue;}
@@ -385,11 +431,11 @@ public class MainActivity extends Activity {
       candidates.put(image,imageRelevance("",image));
      }
      ArrayList<String> next=discoverImagePages(html,current);
-     for(String link:next)if(!visited.contains(link)&&!frontier.contains(link)&&frontier.size()<40)frontier.add(link);
+     for(String link:next)if(!visited.contains(link)&&!frontier.contains(link)&&frontier.size()<120)frontier.add(link);
      frontier.sort((a,b)->Integer.compare(crawlPageRelevance(b),crawlPageRelevance(a)));
      backgroundLog("ai-crawler-progress","pages="+pages+" candidates="+candidates.size()+" knownSkipped="+skippedKnown+" discovered="+next.size()+" queued="+frontier.size());
     }
-    ArrayList<java.util.Map.Entry<String,Integer>> rankedCandidates=new ArrayList<>(candidates.entrySet());rankedCandidates.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));for(java.util.Map.Entry<String,Integer> candidate:rankedCandidates){images.put(candidate.getKey());if(images.length()>=500)break;}
+    ArrayList<java.util.Map.Entry<String,Integer>> rankedCandidates=new ArrayList<>(candidates.entrySet());rankedCandidates.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));for(java.util.Map.Entry<String,Integer> candidate:rankedCandidates){images.put(candidate.getKey());if(images.length()>=1000)break;}
    }catch(Exception e){
     backgroundLog("ai-crawler-task-error","url="+requestKey+" error="+e.getClass().getSimpleName()+":"+e.getMessage());
    }finally{
