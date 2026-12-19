@@ -203,6 +203,9 @@ public class MainActivity extends Activity {
   String scripts=html.replace("\\/","/");
   Matcher jsonImages=Pattern.compile("(?i)[\\\"']([^\\\"'\\s<>]{8,500}\\.(?:jpe?g|png|webp|gif|avif)(?:\\?[^\\\"'\\s<>]*)?)[\\\"']").matcher(scripts);
   while(jsonImages.find()&&ranked.size()<600){Set<String> one=new LinkedHashSet<>();addImageCandidate(one,pageUrl,jsonImages.group(1));for(String url:one)ranked.merge(url,imageRelevance(jsonImages.group(),url),Math::max);}
+  // JSON-LD、CMS 与 API 常将无扩展名图片地址放在 image/contentUrl/original 等字段。
+  Matcher structured=Pattern.compile("(?is)[\\\"'](?:image|image_url|imageUrl|contentUrl|thumbnailUrl|original|large|full|src|url)[\\\"']\\s*:\\s*[\\\"'](https?://[^\\\"'\\s<>]{8,1500})[\\\"']").matcher(scripts);
+  while(structured.find()&&ranked.size()<1800){Set<String> one=new LinkedHashSet<>();addImageCandidate(one,pageUrl,structured.group(1));for(String url:one)ranked.merge(url,imageRelevance(structured.group(),url),Math::max);}
   ArrayList<java.util.Map.Entry<String,Integer>> sorted=new ArrayList<>(ranked.entrySet());
   sorted.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));
   JSONArray out=new JSONArray();for(java.util.Map.Entry<String,Integer> item:sorted){out.put(item.getKey());if(out.length()>=300)break;}return out;
@@ -410,8 +413,8 @@ public class MainActivity extends Activity {
     for(String sitemapPage:sitemapPages)if(!sitemapPage.equals(requestKey)&&!frontier.contains(sitemapPage)&&frontier.size()<120)frontier.add(sitemapPage);
     java.util.LinkedHashMap<String,Integer> candidates=new java.util.LinkedHashMap<>();
     android.content.SharedPreferences imageState=getSharedPreferences("image_cache_index",MODE_PRIVATE);
-    long deadline=started+180000;int pages=0,renderAttempts=0;
-    while(!frontier.isEmpty()&&pages<30&&System.currentTimeMillis()<deadline&&candidates.size()<1200){
+    long deadline=started+300000;int pages=0,renderAttempts=0;
+    while(!frontier.isEmpty()&&pages<60&&System.currentTimeMillis()<deadline&&candidates.size()<2500){
      String current=frontier.remove(0);if(current==null||!visited.add(current))continue;pages++;
      backgroundLog("ai-crawler-visit","page="+pages+" url="+current);
      String html=downloadHtmlPage(current);if(html==null)html="";
@@ -426,7 +429,7 @@ public class MainActivity extends Activity {
      }
      if(html.isEmpty()&&extracted.length()==0)continue;
      int skippedKnown=0;
-     for(int i=0;i<extracted.length()&&candidates.size()<1000;i++){
+     for(int i=0;i<extracted.length()&&candidates.size()<2200;i++){
       String image=extracted.optString(i,"");if(image.isEmpty())continue;
       String known=imageState.getString("image:"+image,null);
       if(known!=null&&new File(backgroundCacheDir(),known).isFile()){skippedKnown++;continue;}
@@ -438,7 +441,7 @@ public class MainActivity extends Activity {
      frontier.sort((a,b)->Integer.compare(crawlPageRelevance(b),crawlPageRelevance(a)));
      backgroundLog("ai-crawler-progress","pages="+pages+" candidates="+candidates.size()+" knownSkipped="+skippedKnown+" discovered="+next.size()+" queued="+frontier.size());
     }
-    ArrayList<java.util.Map.Entry<String,Integer>> rankedCandidates=new ArrayList<>(candidates.entrySet());rankedCandidates.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));for(java.util.Map.Entry<String,Integer> candidate:rankedCandidates){images.put(candidate.getKey());if(images.length()>=1000)break;}
+    ArrayList<java.util.Map.Entry<String,Integer>> rankedCandidates=new ArrayList<>(candidates.entrySet());rankedCandidates.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));for(java.util.Map.Entry<String,Integer> candidate:rankedCandidates){images.put(candidate.getKey());if(images.length()>=1800)break;}
    }catch(Exception e){
     backgroundLog("ai-crawler-task-error","url="+requestKey+" error="+e.getClass().getSimpleName()+":"+e.getMessage());
    }finally{
@@ -482,9 +485,9 @@ public class MainActivity extends Activity {
     backgroundExecutor.execute(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);HttpURLConnection c=null;boolean cachedOk=false;boolean registered=activeImageDownloads.add(imageUrl);if(!registered){backgroundLog("image-duplicate-skip","url="+imageUrl);runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});return;}String stage="download-start";backgroundLog("image-download-start","image="+imageUrl+" page="+pageUrl);try{android.content.SharedPreferences urlCache=getSharedPreferences("image_cache_index",MODE_PRIVATE);String priorName=urlCache.getString("image:"+imageUrl,null);if("rejected".equals(urlCache.getString("rejected:"+imageUrl,null))){cachedOk=true;backgroundLog("image-known-rejected-skip","url="+imageUrl);runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});return;}if(priorName!=null){File priorFile=new File(backgroundCacheDir(),priorName);if(priorFile.isFile()){urlCache.edit().putString(pageUrl,priorName).apply();getSharedPreferences("crawler_state",MODE_PRIVATE).edit().putLong("next:"+pageUrl,System.currentTimeMillis()+6L*60L*60L*1000L).apply();cachedOk=true;backgroundLog("image-url-cache-hit","file="+priorName+" url="+imageUrl);runOnUiThread(()->{if(webView!=null){String cached=getCachedSiteThumbnail(pageUrl);webView.evaluateJavascript("window.__siteThumbCached("+JSONObject.quote(pageUrl)+","+JSONObject.quote(cached)+");window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",true);",null);}});return;}}
      URL u=new URL(imageUrl);if(!"https".equalsIgnoreCase(u.getProtocol())&&!"http".equalsIgnoreCase(u.getProtocol()))return;
      c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(9000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(true);
-     c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");c.setRequestProperty("Accept","image/*");if(pageUrl!=null&&pageUrl.startsWith("http"))c.setRequestProperty("Referer",pageUrl);
+     c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");c.setRequestProperty("Accept","image/avif,image/webp,image/apng,image/*,*/*;q=0.8");c.setRequestProperty("Accept-Language","zh-CN,zh;q=0.9,en;q=0.8");if(pageUrl!=null&&pageUrl.startsWith("http")){c.setRequestProperty("Referer",pageUrl);String cookie=CookieManager.getInstance().getCookie(pageUrl);if(cookie!=null&&!cookie.isEmpty())c.setRequestProperty("Cookie",cookie);}
      int status=c.getResponseCode();String type=(c.getContentType()==null?"":c.getContentType().split(";")[0]).toLowerCase();
-     if(status<200||status>=300||!type.startsWith("image/")){backgroundLog("image-http-error","status="+status+" type="+type+" url="+imageUrl);return;}
+     if(status<200||status>=300||type.startsWith("text/")||type.contains("json")){backgroundLog("image-http-error","status="+status+" type="+type+" url="+imageUrl);return;}
      InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
      while((n=in.read(buf))!=-1){if(bytes.size()+n>20*1024*1024){in.close();return;}bytes.write(buf,0,n);}in.close();byte[] data=bytes.toByteArray();if(data.length==0)return;
      String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":type.contains("avif")?".avif":".jpg";
@@ -498,7 +501,23 @@ public class MainActivity extends Activity {
      cachedOk=true;getSharedPreferences("crawler_state",MODE_PRIVATE).edit().putLong("next:"+pageUrl,System.currentTimeMillis()+6L*60L*60L*1000L).apply();backgroundLog("image-cache-success","file="+cachedName+" bytes="+data.length+" page="+pageUrl);getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString(pageUrl,cachedName).putString("image:"+imageUrl,cachedName).apply();runOnUiThread(()->{if(webView!=null){String cached=getCachedSiteThumbnail(pageUrl);webView.evaluateJavascript("window.__siteThumbCached("+JSONObject.quote(pageUrl)+","+JSONObject.quote(cached)+");window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",true);",null);}});
     }catch(Exception e){backgroundLog("image-download-error","url="+imageUrl+" error="+e.getClass().getSimpleName()+":"+e.getMessage());}finally{if(c!=null)c.disconnect();activeImageDownloads.remove(imageUrl);if(!cachedOk)runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});}});
    }
-@JavascriptInterface public String getCachedBackgroundImages(){
+@JavascriptInterface public void rejectBackgroundImage(String imageUrl,String pageUrl){
+    if(imageUrl==null||imageUrl.trim().isEmpty())return;
+    android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
+    prefs.edit().putString("rejected:"+imageUrl,"rejected").apply();
+    backgroundExecutor.execute(()->{try{
+     String mapped=prefs.getString("image:"+imageUrl,null);if(mapped==null)return;
+     File source=new File(backgroundCacheDir(),mapped);if(!source.isFile())return;
+     File dir=new File(backgroundCacheDir(),"未通过识别");if(!dir.exists()&&!dir.mkdirs())return;
+     File target=new File(dir,mapped);
+     if(!source.renameTo(target)){try(InputStream in=new java.io.FileInputStream(source);FileOutputStream out=new FileOutputStream(target)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}source.delete();}
+     android.content.SharedPreferences.Editor e=prefs.edit();
+     for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(mapped.equals(String.valueOf(entry.getValue())))e.remove(entry.getKey());
+     e.putString("rejected:"+imageUrl,"rejected").apply();
+     backgroundLog("manual-image-rejected","url="+imageUrl+" file="+mapped+" page="+pageUrl);
+    }catch(Exception ex){backgroundLog("manual-image-reject-error","url="+imageUrl+" error="+ex.getClass().getSimpleName());}});
+   }
+   @JavascriptInterface public String getCachedBackgroundImages(){
     // 按图片缓存目录实际内容读取：不限制图片数量、总容量或单张图片大小。
     long started=System.currentTimeMillis();
     try{
@@ -512,7 +531,7 @@ public class MainActivity extends Activity {
       String name=file.getName().toLowerCase();
       if(!(name.endsWith(".jpg")||name.endsWith(".jpeg")||name.endsWith(".png")||name.endsWith(".webp")||name.endsWith(".gif")||name.endsWith(".avif")))continue;
       String mime=name.endsWith(".png")?"image/png":name.endsWith(".webp")?"image/webp":name.endsWith(".gif")?"image/gif":name.endsWith(".avif")?"image/avif":"image/jpeg";
-      String siteUrl="asian-photo-cache";for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(file.getName().equals(String.valueOf(entry.getValue()))){siteUrl=entry.getKey();break;}
+      String siteUrl="asian-photo-cache",imageUrl="";for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(file.getName().equals(String.valueOf(entry.getValue()))){String k=entry.getKey();if(k.startsWith("image:"))imageUrl=k.substring(6);else if(!k.startsWith("rejected:"))siteUrl=k;}if(!imageUrl.isEmpty()&&"rejected".equals(prefs.getString("rejected:"+imageUrl,null)))continue;
       try(InputStream in=new java.io.FileInputStream(file)){
        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
        while((n=in.read(buf))!=-1)bytes.write(buf,0,n);
@@ -524,7 +543,7 @@ public class MainActivity extends Activity {
         android.content.SharedPreferences.Editor cleanup=prefs.edit();for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(file.getName().equals(String.valueOf(entry.getValue())))cleanup.remove(entry.getKey());cleanup.apply();
         backgroundLog("cached-landscape-moved-to-rejected","file="+file.getName()+" size="+cachedBounds.outWidth+"x"+cachedBounds.outHeight);continue;
        }
-       JSONObject item=new JSONObject();item.put("source","data:"+mime+";base64,"+Base64.encodeToString(cachedData,Base64.NO_WRAP));item.put("siteUrl",siteUrl);out.put(item);
+       JSONObject item=new JSONObject();item.put("source","data:"+mime+";base64,"+Base64.encodeToString(cachedData,Base64.NO_WRAP));item.put("siteUrl",siteUrl);if(!imageUrl.isEmpty())item.put("imageUrl",imageUrl);out.put(item);
        count++;totalBytes+=cachedData.length;
       }catch(Exception readError){backgroundLog("startup-cache-read-error","file="+file.getName()+" error="+readError.getClass().getSimpleName());}
      }
