@@ -445,6 +445,13 @@ public class MainActivity extends Activity {
        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
        while((n=in.read(buf))!=-1)bytes.write(buf,0,n);
        byte[] cachedData=bytes.toByteArray();if(cachedData.length==0)continue;
+       BitmapFactory.Options cachedBounds=new BitmapFactory.Options();cachedBounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(cachedData,0,cachedData.length,cachedBounds);
+       if(cachedBounds.outWidth>0&&cachedBounds.outHeight>0&&cachedBounds.outWidth>=cachedBounds.outHeight){
+        String ext=name.endsWith(".png")?".png":name.endsWith(".webp")?".webp":name.endsWith(".gif")?".gif":name.endsWith(".avif")?".avif":".jpg";
+        saveRejectedRecognitionImage(cachedData,ext);file.delete();
+        android.content.SharedPreferences.Editor cleanup=prefs.edit();for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(file.getName().equals(String.valueOf(entry.getValue())))cleanup.remove(entry.getKey());cleanup.apply();
+        backgroundLog("cached-landscape-moved-to-rejected","file="+file.getName()+" size="+cachedBounds.outWidth+"x"+cachedBounds.outHeight);continue;
+       }
        JSONObject item=new JSONObject();item.put("source","data:"+mime+";base64,"+Base64.encodeToString(cachedData,Base64.NO_WRAP));item.put("siteUrl",siteUrl);out.put(item);
        count++;totalBytes+=cachedData.length;
       }catch(Exception readError){backgroundLog("startup-cache-read-error","file="+file.getName()+" error="+readError.getClass().getSimpleName());}
