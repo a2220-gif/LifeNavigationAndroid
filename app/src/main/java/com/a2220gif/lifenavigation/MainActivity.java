@@ -426,24 +426,24 @@ public class MainActivity extends Activity {
      cachedOk=true;backgroundLog("image-cache-success","file="+cachedName+" bytes="+data.length+" page="+pageUrl);getSharedPreferences("image_cache_index",MODE_PRIVATE).edit().putString(pageUrl,cachedName).putString("image:"+imageUrl,cachedName).apply();runOnUiThread(()->{if(webView!=null){String cached=getCachedSiteThumbnail(pageUrl);webView.evaluateJavascript("window.__siteThumbCached("+JSONObject.quote(pageUrl)+","+JSONObject.quote(cached)+");window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",true);",null);}});
     }catch(Exception e){backgroundLog("image-download-error","url="+imageUrl+" error="+e.getClass().getSimpleName()+":"+e.getMessage());}finally{if(c!=null)c.disconnect();activeImageDownloads.remove(imageUrl);if(!cachedOk)runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__bgImageCached&&window.__bgImageCached("+JSONObject.quote(imageUrl)+","+JSONObject.quote(pageUrl)+",false);",null);});}});
    }
-   @JavascriptInterface public String getCachedBackgroundImages(){
-    // 启动时最多读取30张背景图，单张不超过8MiB，总数据不超过48MiB。
+@JavascriptInterface public String getCachedBackgroundImages(){
+    // 按图片缓存目录实际内容读取：不限制图片数量、总容量或单张图片大小。
     long started=System.currentTimeMillis();
     try{
      File base=getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);if(base==null)base=getFilesDir();File dir=new File(base,"图片缓存");
      File[] files=dir.listFiles();if(files==null)return "[]";
      java.util.Arrays.sort(files,(x,y)->Long.compare(y.lastModified(),x.lastModified()));
      android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
-     JSONArray out=new JSONArray();int count=0;long totalBytes=0;final int maxImages=30;final long maxTotalBytes=48L*1024*1024;
+     JSONArray out=new JSONArray();int count=0;long totalBytes=0;
      for(File file:files){
-      if(!file.isFile()||file.length()>8*1024*1024||count>=maxImages||totalBytes+file.length()>maxTotalBytes)continue;
+      if(!file.isFile())continue;
       String name=file.getName().toLowerCase();
       if(!(name.endsWith(".jpg")||name.endsWith(".jpeg")||name.endsWith(".png")||name.endsWith(".webp")||name.endsWith(".gif")||name.endsWith(".avif")))continue;
       String mime=name.endsWith(".png")?"image/png":name.endsWith(".webp")?"image/webp":name.endsWith(".gif")?"image/gif":name.endsWith(".avif")?"image/avif":"image/jpeg";
       String siteUrl="asian-photo-cache";for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet())if(file.getName().equals(String.valueOf(entry.getValue()))){siteUrl=entry.getKey();break;}
       try(InputStream in=new java.io.FileInputStream(file)){
        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
-       while((n=in.read(buf))!=-1){if(bytes.size()+n>8*1024*1024)break;bytes.write(buf,0,n);}
+       while((n=in.read(buf))!=-1)bytes.write(buf,0,n);
        byte[] cachedData=bytes.toByteArray();if(cachedData.length==0)continue;
        JSONObject item=new JSONObject();item.put("source","data:"+mime+";base64,"+Base64.encodeToString(cachedData,Base64.NO_WRAP));item.put("siteUrl",siteUrl);out.put(item);
        count++;totalBytes+=cachedData.length;
@@ -453,7 +453,7 @@ public class MainActivity extends Activity {
      return out.toString();
     }catch(Exception e){backgroundLog("startup-cache-error",e.getClass().getSimpleName()+":"+e.getMessage());return "[]";}
    }
-   @JavascriptInterface public String getCachedSiteThumbnail(String pageUrl){
+@JavascriptInterface public String getCachedSiteThumbnail(String pageUrl){
     try{
      android.content.SharedPreferences prefs=getSharedPreferences("image_cache_index",MODE_PRIVATE);
      String cachedName=prefs.getString(pageUrl,null);if(cachedName==null)return "";
