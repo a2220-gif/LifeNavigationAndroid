@@ -386,7 +386,7 @@ public class MainActivity extends Activity {
       @Override public void onPageFinished(WebView view,String url){
        super.onPageFinished(view,url);
        
-       view.evaluateJavascript("(function(){var n=0;function step(){var h=Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);window.scrollTo(0,Math.min(h,(n+1)*Math.max(500,window.innerHeight*0.85)));n++;if(n<10)setTimeout(step,420);else setTimeout(function(){window.scrollTo(0,0);},250);}step();})()",null);
+       view.evaluateJavascript("(function(){var n=0,limit=18;function capture(){try{var found=[],seen=new Set();function add(e){if(!e||found.length>=24)return;var r=e.getBoundingClientRect(),w=r.width,h=r.height;if(w<110||h<110||r.bottom<0||r.right<0||r.top>innerHeight||r.left>innerWidth)return;var st=getComputedStyle(e),bg=st.backgroundImage;var isImg=e.tagName==='IMG'?(e.currentSrc||e.src):bg&&bg!=='none';if(!isImg)return;var key=[Math.round(r.x),Math.round(r.y),Math.round(w),Math.round(h)].join(':');if(seen.has(key))return;seen.add(key);found.push({x:Math.max(0,r.x),y:Math.max(0,r.y),w:Math.min(w,innerWidth-Math.max(0,r.x)),h:Math.min(h,innerHeight-Math.max(0,r.y))});}document.querySelectorAll('img,[style*=background]').forEach(add);document.querySelectorAll('[class*=photo],[class*=gallery],[class*=image],[class*=bg]').forEach(add);if(window.CrawlerCapture&&found.length)CrawlerCapture.captureImageRegions(location.href,JSON.stringify(found));}catch(e){}}function step(){var h=Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);window.scrollTo(0,Math.min(h,(n+1)*Math.max(500,window.innerHeight*0.82)));setTimeout(capture,180);n++;if(n<limit)setTimeout(step,520);else setTimeout(function(){window.scrollTo(0,0);capture();},520);}step();})()",null);
        mainHandler.postDelayed(()->{
         try{
          view.evaluateJavascript("(function(){var u=new Set();function add(x){if(x&&typeof x==='string'&&/^https?:/i.test(x))u.add(x);}try{document.querySelectorAll('img').forEach(e=>{add(e.currentSrc);add(e.src);});document.querySelectorAll('source').forEach(e=>{add(e.src);});document.querySelectorAll('video').forEach(e=>{add(e.poster);});document.querySelectorAll('[style*=background],[class*=bg],[id*=bg],[class*=photo],[class*=gallery],[class*=image]').forEach((e,i)=>{if(i>=500)return;var b=getComputedStyle(e).backgroundImage;if(b&&b!=='none'){var m=b.matchAll(/url\\(['\\x22]?([^'\\x22)]+)['\\x22]?\\)/g);for(var x of m)add(x[1]);}});performance.getEntriesByType('resource').forEach(e=>{if(/\\.(jpe?g|png|webp|gif|avif)(?:[?#]|$)/i.test(e.name))add(e.name);});}catch(e){}return JSON.stringify({html:document.documentElement?document.documentElement.outerHTML:'',urls:Array.from(u)});})()",value->{
@@ -406,13 +406,13 @@ public class MainActivity extends Activity {
           latch.countDown();
          });
         }catch(Exception e){latch.countDown();}
-       },4800);
+       },11200);
       }
      });
      crawlerWebView.loadUrl(pageUrl);
     }catch(Exception e){backgroundLog("ai-crawler-render-start-error","url="+pageUrl+" error="+e.getMessage());latch.countDown();}
    });
-   try{if(!latch.await(14,TimeUnit.SECONDS))backgroundLog("ai-crawler-render-timeout","url="+pageUrl+" waitMs=14000");}
+   try{if(!latch.await(24,TimeUnit.SECONDS))backgroundLog("ai-crawler-render-timeout","url="+pageUrl+" waitMs=14000");}
    catch(InterruptedException e){Thread.currentThread().interrupt();}
    finally{runOnUiThread(()->{if(crawlerWebView!=null)crawlerWebView.setVisibility(View.GONE);});}
    return result[0];
