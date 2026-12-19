@@ -142,14 +142,53 @@ nav button.active,.filterBtn.active,form button,#exportBtn,#warehouseSection but
   text-shadow:0 1px 4px rgba(255,255,255,.72)!important
 }
 
+
+/* Centered title and unified quick-add drawer. */
+header{position:sticky;display:flex;align-items:center;justify-content:space-between;min-height:70px}
+header h1{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center;pointer-events:none}
+header #themeToggle{margin-right:auto;flex:0 0 42px}
+header #menuToggle{margin-left:auto;flex:0 0 42px;font-size:1.35rem;letter-spacing:-.12em}
+#quickAddMenu{display:none;position:fixed;z-index:80;top:calc(76px + env(safe-area-inset-top));right:12px;width:min(390px,calc(100vw - 24px));max-height:calc(100dvh - 100px - env(safe-area-inset-top));overflow:auto;padding:16px;border:1px solid rgba(255,255,255,.28);border-radius:18px;background:rgba(10,18,32,.94);backdrop-filter:blur(18px);box-shadow:0 16px 48px #0008}
+#quickAddMenu.open{display:block}
+.quick-add-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:1.05rem}
+.quick-add-heading button{width:34px;height:34px;border:1px solid #526783;border-radius:10px;background:rgba(255,255,255,.10);color:inherit}
+.quick-add-section{padding:12px 0;border-top:1px solid rgba(255,255,255,.18)}
+.quick-add-section h2{font-size:.95rem;margin:0 0 10px}
+.quick-add-section form{display:grid;grid-template-columns:1fr;gap:10px}
+.quick-add-section form label{display:flex;flex-direction:column;gap:6px;color:var(--text)}
+.quick-add-section form input{width:100%;min-width:0}
+.quick-add-section form button{width:100%;border:0;border-radius:11px;padding:11px;background:rgba(45,105,205,.72);color:#fff;font-weight:700}
+[data-theme="light"] #quickAddMenu{background:rgba(245,248,255,.96);border-color:#d4deed;color:#1c2940}
+[data-theme="light"] .quick-add-heading button{color:#203653;border-color:#cbd7e8}
+@media(max-width:380px){header{padding-left:12px;padding-right:12px}header h1{font-size:1.08rem}}
 </style>
 </head>
 <body data-theme="dark">
 <div id="globalBackground"><img id="globalBackgroundImage" alt=""></div>
 <header>
+  <button id="themeToggle" aria-label="切换主题">🌙</button>
   <h1>生活导航</h1>
-  <button id="themeToggle">🌙</button>
+  <button id="menuToggle" aria-label="打开新增网址菜单" aria-expanded="false">☰</button>
 </header>
+<div id="quickAddMenu" aria-hidden="true">
+  <div class="quick-add-heading"><strong>新增网址</strong><button id="menuClose" type="button" aria-label="关闭">✕</button></div>
+  <section class="quick-add-section">
+    <h2>图片库</h2>
+    <form id="addForm" onsubmit="event.preventDefault(); addRow();">
+      <label>网站名称：<input type="text" id="addName" placeholder="例如：图片网站名称" required></label>
+      <label>链接：<input type="url" id="addURL" placeholder="https://example.com/" required></label>
+      <button type="submit">添加到图片库</button>
+    </form>
+  </section>
+  <section class="quick-add-section">
+    <h2>视频库</h2>
+    <form id="videoAddForm" onsubmit="event.preventDefault(); addVideoRow();">
+      <label>网站名称：<input type="text" id="videoAddName" placeholder="例如：视频平台名称" required></label>
+      <label>链接：<input type="url" id="videoAddURL" placeholder="https://example.com/" required></label>
+      <button type="submit">添加到视频库</button>
+    </form>
+  </section>
+</div>
 <nav>
   <button id="tab-photos">图片库</button>
   <button id="tab-video">视频库</button>
@@ -161,20 +200,6 @@ nav button.active,.filterBtn.active,form button,#exportBtn,#warehouseSection but
 <!-- 图片库 -->
     <div id="photosSection" style="display:none;">
 
-      <!-- 图片库新增网址 -->
-  <div id="formBox" class="card">
-    <form id="addForm" onsubmit="event.preventDefault(); addRow();">
-      <label>网站名称：
-        <input type="text" id="addName" placeholder="例如：图片网站名称" required>
-      </label>
-      <label>链接：
-        <input type="url" id="addURL" placeholder="https://cosplaytele.com/" required>
-      </label>
-      <label></label>
-      <button type="submit">新增</button>
-    </form>
-
-      </div>
       <!-- 图片库网站列表 -->
       <table id="tableSites" style="display:block;">
         <thead><tr><th>网站链接</th></tr></thead>
@@ -182,18 +207,6 @@ nav button.active,.filterBtn.active,form button,#exportBtn,#warehouseSection but
       </table>
     </div>
     <div id="videoSection" style="display:none;">
-      <div id="videoFormBox" class="card">
-        <form id="videoAddForm" onsubmit="event.preventDefault(); addVideoRow();">
-          <label>网站名称：
-            <input type="text" id="videoAddName" placeholder="例如：视频平台名称" required>
-          </label>
-          <label>链接：
-            <input type="url" id="videoAddURL" placeholder="https://example.com/" required>
-          </label>
-          <label></label>
-          <button type="submit">新增</button>
-        </form>
-      </div>
       <table id="tableVideos" style="display:block;">
         <thead><tr><th>视频链接</th></tr></thead>
         <tbody id="tbodyVideos"></tbody>
@@ -341,6 +354,7 @@ function addRow(){
   renderCurrent();
   document.getElementById('addName').value='';
   document.getElementById('addURL').value='';
+  closeQuickAddMenu();
 }
 function addVideoRow(){
   const name=document.getElementById('videoAddName').value.trim();
@@ -352,6 +366,7 @@ function addVideoRow(){
   renderCurrent();
   document.getElementById('videoAddName').value='';
   document.getElementById('videoAddURL').value='';
+  closeQuickAddMenu();
 }
 
 /* ===================== 主题切换 ===================== */
@@ -368,6 +383,16 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('themeToggle').textContent=th==='light'?'🌙':'☀️';
 });
 
+/* ===================== 右侧新增网址菜单 ===================== */
+const quickAddMenu=document.getElementById('quickAddMenu');
+const menuToggle=document.getElementById('menuToggle');
+function openQuickAddMenu(){quickAddMenu.classList.add('open');quickAddMenu.setAttribute('aria-hidden','false');menuToggle.setAttribute('aria-expanded','true');}
+function closeQuickAddMenu(){if(!quickAddMenu)return;quickAddMenu.classList.remove('open');quickAddMenu.setAttribute('aria-hidden','true');menuToggle.setAttribute('aria-expanded','false');}
+menuToggle.addEventListener('click',()=>quickAddMenu.classList.contains('open')?closeQuickAddMenu():openQuickAddMenu());
+document.getElementById('menuClose').addEventListener('click',closeQuickAddMenu);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeQuickAddMenu();});
+document.addEventListener('click',e=>{if(quickAddMenu.classList.contains('open')&&!quickAddMenu.contains(e.target)&&!menuToggle.contains(e.target))closeQuickAddMenu();});
+
 /* ===================== 页面切换 ===================== */
 const tabPhotos=document.getElementById('tab-photos');
 const tabVideo=document.getElementById('tab-video');
@@ -379,8 +404,7 @@ function showPhotos(){
   currentTab='photos';
   tabPhotos.classList.add('active');tabVideo.classList.remove('active');
   listBox.style.display='block';photosSection.style.display='block';videoSection.style.display='none';
-  document.getElementById('formBox').style.display='block';
-  document.getElementById('videoFormBox').style.display='none';
+  closeQuickAddMenu();
   document.getElementById('searchInput').placeholder='搜索图片网站名称或网址…';
   renderCurrent();initGlobalBackground();
 }
@@ -388,8 +412,7 @@ function showVideo(){
   currentTab='video';
   tabVideo.classList.add('active');tabPhotos.classList.remove('active');
   listBox.style.display='block';photosSection.style.display='none';videoSection.style.display='block';
-  document.getElementById('formBox').style.display='none';
-  document.getElementById('videoFormBox').style.display='block';
+  closeQuickAddMenu();
   document.getElementById('searchInput').placeholder='搜索视频平台名称或网址…';
   renderCurrent();
 }
