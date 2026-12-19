@@ -201,7 +201,6 @@ header #menuToggle{margin-left:auto;flex:0 0 42px;font-size:1.35rem;letter-spaci
 <main>
   <!-- 列表卡片 -->
   <div id="listBox" class="card">
-    <input id="searchInput" type="search" placeholder="搜索网站名称或网址…">
 <!-- 图片库 -->
     <div id="photosSection" style="display:none;">
 
@@ -282,8 +281,6 @@ function loadData(){
 function saveData(){localStorage.setItem('siteData',JSON.stringify(sites));}
 
 /* ===================== 渲染 ===================== */
-let favorites=JSON.parse(localStorage.getItem('siteFavorites')||'[]');
-function matchesSearch(row){const q=(document.getElementById('searchInput')?.value||'').trim().toLowerCase();return !q||row[0].toLowerCase().includes(q)||row[1].toLowerCase().includes(q);}
 function siteCard([name,url,type]){
   const tr=document.createElement('tr'),td=document.createElement('td');
   const title=document.createElement('a');title.className='site-title';title.href=url;title.target='_blank';title.rel='noopener';title.textContent=name;
@@ -295,14 +292,12 @@ function siteCard([name,url,type]){
   if(androidPreview){const preview=document.createElement('button');preview.type='button';preview.textContent='网页预览';preview.addEventListener('click',()=>AndroidBridge.openWebPreview(name,url));actions.append(preview);}
   const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='浏览器打开';
   actions.append(open);
-  const fav=document.createElement('button');fav.className='favorite';fav.type='button';fav.textContent=favorites.includes(url)?'★ 已收藏':'☆ 收藏';
-  fav.addEventListener('click',()=>{favorites=favorites.includes(url)?favorites.filter(x=>x!==url):[...favorites,url];localStorage.setItem('siteFavorites',JSON.stringify(favorites));renderCurrent();});
   const del=document.createElement('button');del.className='delBtn';del.type='button';del.textContent='删除';del.addEventListener('click',()=>deleteRow(name));
-  actions.append(fav,del);td.append(title,link,actions);tr.appendChild(td);return tr;
+  actions.append(del);td.append(title,link,actions);tr.appendChild(td);return tr;
 }
 function fillTable(id,rows){
   const tbody=document.getElementById(id);tbody.innerHTML='';
-  rows.filter(matchesSearch).forEach(r=>tbody.appendChild(siteCard(r)));
+  rows.forEach(r=>tbody.appendChild(siteCard(r)));
 }
 let videoSites=loadVideoData();
 function loadVideoData(){try{return JSON.parse(localStorage.getItem('videoLibraryData')||'[]');}catch(_){return [];}}
@@ -412,7 +407,6 @@ function showPhotos(){
   tabPhotos.classList.add('active');tabVideo.classList.remove('active');
   listBox.style.display='block';photosSection.style.display='block';videoSection.style.display='none';
   closeQuickAddMenu();
-  document.getElementById('searchInput').placeholder='搜索图片网站名称或网址…';
   renderCurrent();initGlobalBackground();
 }
 function showVideo(){
@@ -420,7 +414,6 @@ function showVideo(){
   tabVideo.classList.add('active');tabPhotos.classList.remove('active');
   listBox.style.display='block';photosSection.style.display='none';videoSection.style.display='block';
   closeQuickAddMenu();
-  document.getElementById('searchInput').placeholder='搜索视频平台名称或网址…';
   renderCurrent();
 }
 tabPhotos.addEventListener('click',showPhotos);
@@ -434,10 +427,8 @@ function deleteRow(name){
   renderCurrent();
 }
 
-/* ===================== 给过滤按钮绑定点击事件 ===================== */
+/* ===================== 页面事件 ===================== */
 document.getElementById('themeToggle').addEventListener('click',toggleTheme);
-let searchRenderTimer=null;
-document.getElementById('searchInput').addEventListener('input',()=>{clearTimeout(searchRenderTimer);searchRenderTimer=setTimeout(renderCurrent,120);});
 </script>
 </body>
 </html>
