@@ -160,6 +160,24 @@ header #menuToggle{margin-left:auto;flex:0 0 42px;font-size:1.35rem;letter-spaci
 .quick-add-section form button{width:100%;border:0;border-radius:11px;padding:11px;background:rgba(45,105,205,.72);color:#fff;font-weight:700}
 [data-theme="light"] #quickAddMenu{background:rgba(245,248,255,.96);border-color:#d4deed;color:#1c2940}
 [data-theme="light"] .quick-add-heading button{color:#203653;border-color:#cbd7e8}
+#backgroundCacheViewer{display:none;position:fixed;z-index:120;inset:0;padding:calc(16px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));background:rgba(0,0,0,.72);backdrop-filter:blur(8px);overflow:auto}
+#backgroundCacheViewer.open{display:flex;align-items:flex-start;justify-content:center}
+.cache-viewer-panel{width:min(900px,100%);max-height:100%;overflow:auto;padding:14px;border:1px solid rgba(255,255,255,.25);border-radius:18px;background:rgba(10,18,32,.97);color:#eef4ff;box-shadow:0 18px 55px #0009}
+.cache-viewer-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:1.05rem;margin-bottom:10px}
+.cache-viewer-heading button{width:36px;height:36px;border:1px solid #526783;border-radius:10px;background:#203553;color:white}
+.cache-viewer-summary{font-size:.84rem;color:#aebed8;padding:5px 0 12px}
+.cache-viewer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cache-image-card{min-width:0;overflow:hidden;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.06)}
+.cache-image-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#101827}
+.cache-image-info{padding:8px;font-size:.72rem;color:#c3d0e4;overflow-wrap:anywhere}
+.cache-image-info strong{display:block;color:#fff;font-size:.78rem;margin-bottom:4px}
+.cache-viewer-empty{grid-column:1/-1;text-align:center;padding:36px 12px;color:#aebed8}
+[data-theme="light"] .cache-viewer-panel{background:rgba(245,248,255,.98);color:#1c2940;border-color:#d4deed}
+[data-theme="light"] .cache-viewer-heading button{color:#203653;background:#eaf1fc;border-color:#cbd7e8}
+[data-theme="light"] .cache-viewer-summary,[data-theme="light"] .cache-image-info{color:#52627b}
+[data-theme="light"] .cache-image-info strong{color:#1c2940}
+@media(min-width:600px){.cache-viewer-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
 @media(max-width:380px){header{padding-left:12px;padding-right:12px}header h1{font-size:1.08rem}}
 </style>
 </head>
@@ -170,12 +188,24 @@ header #menuToggle{margin-left:auto;flex:0 0 42px;font-size:1.35rem;letter-spaci
   <h1>生活导航</h1>
   <button id="menuToggle" aria-label="打开新增网址菜单" aria-expanded="false">☰</button>
 </header>
+<div id="backgroundCacheViewer" aria-hidden="true">
+  <div class="cache-viewer-panel">
+    <div class="cache-viewer-heading"><strong>背景图片缓存</strong><button id="closeBackgroundCache" type="button" aria-label="关闭">✕</button></div>
+    <div id="backgroundCacheSummary" class="cache-viewer-summary">正在读取缓存…</div>
+    <div id="backgroundCacheGrid" class="cache-viewer-grid"></div>
+  </div>
+</div>
 <div id="quickAddMenu" aria-hidden="true">
   <div class="quick-add-heading"><strong>新增网址</strong><button id="menuClose" type="button" aria-label="关闭">✕</button></div>
   <section class="quick-add-section">
     <h2>背景图片</h2>
     <button id="importBackgroundImages" type="button">导入本地图片</button>
     <small>可多选手机中的图片，导入后自动加入背景图片缓存。</small>
+  </section>
+  <section class="quick-add-section">
+    <h2>背景图片缓存</h2>
+    <button id="viewBackgroundCache" type="button">查看图片缓存</button>
+    <small>查看已保存的背景图片及其来源。</small>
   </section>
   <section class="quick-add-section">
     <h2>图片库</h2>
@@ -392,6 +422,42 @@ function openQuickAddMenu(){quickAddMenu.classList.add('open');quickAddMenu.setA
 function closeQuickAddMenu(){if(!quickAddMenu)return;quickAddMenu.classList.remove('open');quickAddMenu.setAttribute('aria-hidden','true');menuToggle.setAttribute('aria-expanded','false');}
 menuToggle.addEventListener('click',()=>quickAddMenu.classList.contains('open')?closeQuickAddMenu():openQuickAddMenu());
 document.getElementById('importBackgroundImages').addEventListener('click',()=>{if(window.AndroidBridge&&AndroidBridge.importLocalBackgroundImages){AndroidBridge.importLocalBackgroundImages();closeQuickAddMenu();}else alert('本地图片导入仅支持安卓端');});
+
+const backgroundCacheViewer=document.getElementById('backgroundCacheViewer');
+function closeBackgroundCache(){backgroundCacheViewer.classList.remove('open');backgroundCacheViewer.setAttribute('aria-hidden','true');}
+function renderBackgroundCache(items){
+  const grid=document.getElementById('backgroundCacheGrid'),summary=document.getElementById('backgroundCacheSummary');
+  grid.replaceChildren();
+  const list=Array.isArray(items)?items.filter(x=>x&&x.source):[];
+  summary.textContent='共 '+list.length+' 张缓存图片（爬虫图片与本地导入图片均显示）';
+  if(!list.length){grid.innerHTML='<div class="cache-viewer-empty">暂无可显示的缓存图片</div>';return;}
+  list.forEach((item,index)=>{
+    const card=document.createElement('div');card.className='cache-image-card';
+    const img=document.createElement('img');img.loading='lazy';img.src=item.source;img.alt='缓存背景图片 '+(index+1);
+    const info=document.createElement('div');info.className='cache-image-info';
+    const kind=item.isCrawler===true?'爬虫缓存':'本地/离线缓存';
+    const source=item.siteUrl||item.sourceUrl||'未记录来源';
+    const strong=document.createElement('strong');strong.textContent=(index+1)+'. '+kind;
+    const detail=document.createElement('span');detail.textContent=source;
+    info.append(strong,detail);card.append(img,info);grid.appendChild(card);
+  });
+}
+async function openBackgroundCache(){
+  closeQuickAddMenu();backgroundCacheViewer.classList.add('open');backgroundCacheViewer.setAttribute('aria-hidden','false');
+  const summary=document.getElementById('backgroundCacheSummary');summary.textContent='正在读取缓存…';
+  let cached=[];
+  try{
+    if(window.AndroidBridge&&AndroidBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(AndroidBridge.getCachedBackgroundImages());
+    else if(window.DesktopBridge&&DesktopBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(await DesktopBridge.getCachedBackgroundImages());
+    else cached=bgItems.slice();
+    const valid=[];
+    for(const item of cached){if(item&&item.source&&await bgImageMatchesOrientation(item.source)){const siteUrl=item.siteUrl||'';valid.push({source:item.source,sourceUrl:siteUrl,siteUrl,isCrawler:/^https?:\\/\\//i.test(siteUrl)});}}
+    renderBackgroundCache(valid);
+  }catch(error){summary.textContent='读取缓存失败：'+(error&&error.message?error.message:'未知错误');}
+}
+document.getElementById('viewBackgroundCache').addEventListener('click',openBackgroundCache);
+document.getElementById('closeBackgroundCache').addEventListener('click',closeBackgroundCache);
+backgroundCacheViewer.addEventListener('click',event=>{if(event.target===backgroundCacheViewer)closeBackgroundCache();});
 document.getElementById('menuClose').addEventListener('click',closeQuickAddMenu);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeQuickAddMenu();});
 document.addEventListener('click',e=>{if(quickAddMenu.classList.contains('open')&&!quickAddMenu.contains(e.target)&&!menuToggle.contains(e.target))closeQuickAddMenu();});
