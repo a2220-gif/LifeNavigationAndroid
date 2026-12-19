@@ -405,6 +405,8 @@ public class MainActivity extends Activity {
    try{
     LinkedHashSet<String> visited=new LinkedHashSet<>();
     ArrayList<String> frontier=new ArrayList<>();frontier.add(requestKey);
+    ArrayList<String> sitemapPages=discoverSitemapPages(requestKey);
+    for(String sitemapPage:sitemapPages)if(!sitemapPage.equals(requestKey)&&!frontier.contains(sitemapPage)&&frontier.size()<120)frontier.add(sitemapPage);
     java.util.LinkedHashMap<String,Integer> candidates=new java.util.LinkedHashMap<>();
     android.content.SharedPreferences imageState=getSharedPreferences("image_cache_index",MODE_PRIVATE);
     long deadline=started+180000;int pages=0,renderAttempts=0;
