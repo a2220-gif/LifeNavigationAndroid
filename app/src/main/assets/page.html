@@ -151,21 +151,21 @@ nav button.active,.filterBtn.active,form button,#exportBtn,#warehouseSection but
   <button id="themeToggle">🌙</button>
 </header>
 <nav>
-  <button id="tab-photos">网址大全</button>
-  <button id="tab-warehouse">数据仓库</button>
+  <button id="tab-photos">图片库</button>
+  <button id="tab-video">视频库</button>
 </nav>
 <main>
   <!-- 列表卡片 -->
   <div id="listBox" class="card">
     <input id="searchInput" type="search" placeholder="搜索网站名称或网址…">
-<!-- 私房写真 -->
+<!-- 图片库 -->
     <div id="photosSection" style="display:none;">
 
-      <!-- 私房写真新增网站 -->
+      <!-- 图片库新增网址 -->
   <div id="formBox" class="card">
     <form id="addForm" onsubmit="event.preventDefault(); addRow();">
       <label>网站名称：
-        <input type="text" id="addName" placeholder="例如：CosplayTele" required>
+        <input type="text" id="addName" placeholder="例如：图片网站名称" required>
       </label>
       <label>链接：
         <input type="url" id="addURL" placeholder="https://cosplaytele.com/" required>
@@ -175,21 +175,32 @@ nav button.active,.filterBtn.active,form button,#exportBtn,#warehouseSection but
     </form>
 
       </div>
-      <!-- 合并后的网址大全 -->
+      <!-- 图片库网站列表 -->
       <table id="tableSites" style="display:block;">
         <thead><tr><th>网站链接</th></tr></thead>
         <tbody id="tbodySites"></tbody>
       </table>
     </div>
+    <div id="videoSection" style="display:none;">
+      <div id="videoFormBox" class="card">
+        <form id="videoAddForm" onsubmit="event.preventDefault(); addVideoRow();">
+          <label>网站名称：
+            <input type="text" id="videoAddName" placeholder="例如：视频平台名称" required>
+          </label>
+          <label>链接：
+            <input type="url" id="videoAddURL" placeholder="https://example.com/" required>
+          </label>
+          <label></label>
+          <button type="submit">新增</button>
+        </form>
+      </div>
+      <table id="tableVideos" style="display:block;">
+        <thead><tr><th>视频链接</th></tr></thead>
+        <tbody id="tbodyVideos"></tbody>
+      </table>
+    </div>
   </div>
-  <section id="warehouseSection" class="card" style="display:none;">
-    <h2 style="margin:0 0 8px;font-size:1.1rem;">数据仓库</h2>
-    <p style="color:var(--muted);font-size:.85rem;margin:0 0 14px;">文件保存在本机应用中，离线也可查看。卸载应用前请先备份文件。</p>
-    <div class="warehouse-toolbar"><button class="primary" id="chooseFilesBtn">＋ 添加文件</button><span id="warehouseCount" style="color:var(--muted);align-self:center;font-size:.85rem;">0 个文件</span></div>
-    <input id="warehouseFileInput" type="file" multiple style="display:none;">
-    <input id="warehouseSearch" type="search" placeholder="搜索文件名称…">
-    <div id="warehouseList"><div class="file-empty">还没有保存文件，点击“添加文件”开始。</div></div>
-  </section>
+
 </main>
 <div id="bgFeedback"><button id="bgLike" type="button" aria-label="喜欢这张背景">❤️</button><button id="bgNext" type="button" aria-label="切换背景">换图</button><button id="bgDislike" type="button" aria-label="不喜欢这张背景">💔</button></div><div id="bgSwitchStatus" role="status"></div>
 <style id="bg-double-click-fix">#bgFeedback{gap:16px!important}#bgSwitchStatus{position:fixed;z-index:60;left:50%;bottom:calc(72px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 14px;border-radius:18px;background:rgba(8,15,28,.82);color:#fff;font-size:13px;opacity:0;pointer-events:none;transition:opacity .15s}#bgSwitchStatus.show{opacity:1}</style>
@@ -275,7 +286,13 @@ function fillTable(id,rows){
   const tbody=document.getElementById(id);tbody.innerHTML='';
   rows.filter(matchesSearch).forEach(r=>tbody.appendChild(siteCard(r)));
 }
-function renderCurrent(){if(currentTab==='photos')fillTable('tbodySites',sites);}
+let videoSites=loadVideoData();
+function loadVideoData(){try{return JSON.parse(localStorage.getItem('videoLibraryData')||'[]');}catch(_){return [];}}
+function saveVideoData(){localStorage.setItem('videoLibraryData',JSON.stringify(videoSites));}
+function renderCurrent(){
+  if(currentTab==='photos')fillTable('tbodySites',sites);
+  else if(currentTab==='video')fillTable('tbodyVideos',videoSites);
+}
 
 /* ===================== 全局背景图库 ===================== */
 let bgItems=[],bgIndex=-1,bgCurrentUrl='',bgInitialized=false;
@@ -319,11 +336,22 @@ function addRow(){
   const url=document.getElementById('addURL').value.trim();
   if(!name||!url){alert('请完整填写名称与链接');return;}
   if(sites.some(r=>r[1]===url)){alert('链接已存在');return;}
-  sites.push([name,url,'websites']);
-  if(currentTab==='photos')renderCurrent();
-  saveData();
+  if(currentTab==='video'){videoSites.push([name,url,'video']);saveVideoData();}
+  else{sites.push([name,url,'websites']);saveData();}
+  renderCurrent();
   document.getElementById('addName').value='';
   document.getElementById('addURL').value='';
+}
+function addVideoRow(){
+  const name=document.getElementById('videoAddName').value.trim();
+  const url=document.getElementById('videoAddURL').value.trim();
+  if(!name||!url){alert('请完整填写名称与链接');return;}
+  if(videoSites.some(r=>r[1]===url)){alert('视频链接已存在');return;}
+  videoSites.push([name,url,'video']);
+  saveVideoData();
+  renderCurrent();
+  document.getElementById('videoAddName').value='';
+  document.getElementById('videoAddURL').value='';
 }
 
 /* ===================== 主题切换 ===================== */
@@ -342,43 +370,38 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 /* ===================== 页面切换 ===================== */
 const tabPhotos=document.getElementById('tab-photos');
-const tabWarehouse=document.getElementById('tab-warehouse');
-const warehouseSection=document.getElementById('warehouseSection');
+const tabVideo=document.getElementById('tab-video');
 const listBox=document.getElementById('listBox');
 const photosSection=document.getElementById('photosSection');
+const videoSection=document.getElementById('videoSection');
 let currentTab='photos';
 function showPhotos(){
   currentTab='photos';
-  tabPhotos.classList.add('active');tabWarehouse.classList.remove('active');
-  warehouseSection.style.display='none';
-  listBox.style.display='block';
-  photosSection.style.display='block';
+  tabPhotos.classList.add('active');tabVideo.classList.remove('active');
+  listBox.style.display='block';photosSection.style.display='block';videoSection.style.display='none';
+  document.getElementById('formBox').style.display='block';
+  document.getElementById('videoFormBox').style.display='none';
+  document.getElementById('searchInput').placeholder='搜索图片网站名称或网址…';
+  renderCurrent();initGlobalBackground();
+}
+function showVideo(){
+  currentTab='video';
+  tabVideo.classList.add('active');tabPhotos.classList.remove('active');
+  listBox.style.display='block';photosSection.style.display='none';videoSection.style.display='block';
+  document.getElementById('formBox').style.display='none';
+  document.getElementById('videoFormBox').style.display='block';
+  document.getElementById('searchInput').placeholder='搜索视频平台名称或网址…';
   renderCurrent();
-  initGlobalBackground();
 }
 tabPhotos.addEventListener('click',showPhotos);
-tabWarehouse.addEventListener('click',showWarehouse);
+tabVideo.addEventListener('click',showVideo);
 showPhotos();
-
-/* ===================== 数据仓库 ===================== */
-/* ===================== 数据仓库 ===================== */
-let warehouseDB=null;
-function openWarehouseDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('LifeNavigationWarehouse',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('files'))req.result.createObjectStore('files',{keyPath:'id',autoIncrement:true});};req.onsuccess=()=>{warehouseDB=req.result;resolve(warehouseDB);};req.onerror=()=>reject(req.error);});}
-async function warehouseTx(mode,fn){const db=warehouseDB||await openWarehouseDB();return new Promise((resolve,reject)=>{const tx=db.transaction('files',mode),req=fn(tx.objectStore('files'));if(req){req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);}else{tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error);}});}
-function fileSize(n){return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';}
-async function renderWarehouse(){try{const all=await warehouseTx('readonly',s=>s.getAll()),q=document.getElementById('warehouseSearch').value.trim().toLowerCase(),files=all.filter(f=>f.name.toLowerCase().includes(q)).sort((a,b)=>b.savedAt-a.savedAt);document.getElementById('warehouseCount').textContent=all.length+' 个文件';const list=document.getElementById('warehouseList');list.innerHTML='';if(!files.length){list.innerHTML='<div class="file-empty">'+(all.length?'没有找到匹配的文件。':'还没有保存文件，点击“添加文件”开始。')+'</div>';return;}files.forEach(f=>{const item=document.createElement('div');item.className='file-item';const name=document.createElement('div');name.style.fontWeight='700';name.textContent=f.name;const meta=document.createElement('div');meta.className='file-meta';meta.textContent=(f.type||'未知类型')+' · '+fileSize(f.size)+' · '+new Date(f.savedAt).toLocaleString();const actions=document.createElement('div');actions.className='file-actions';const down=document.createElement('button');down.textContent='下载';down.onclick=()=>downloadWarehouseFile(f);const rename=document.createElement('button');rename.textContent='重命名';rename.onclick=async()=>{const n=prompt('请输入新的文件名称：',f.name);if(n&&n.trim()){f.name=n.trim();await warehouseTx('readwrite',s=>s.put(f));renderWarehouse();}};const del=document.createElement('button');del.textContent='删除';del.onclick=async()=>{if(confirm('确定删除文件“'+f.name+'”吗？')){await warehouseTx('readwrite',s=>s.delete(f.id));renderWarehouse();}};actions.append(down,rename,del);item.append(name,meta,actions);list.appendChild(item);});}catch(e){document.getElementById('warehouseList').textContent='读取文件仓库失败，请重新打开应用。';}}
-async function addWarehouseFiles(files){for(const file of Array.from(files)){await warehouseTx('readwrite',s=>s.add({name:file.name,type:file.type||'未知类型',size:file.size,savedAt:Date.now(),blob:file}));}renderWarehouse();}
-function downloadWarehouseFile(f){const reader=new FileReader();reader.onload=()=>{const b64=String(reader.result).split(',')[1];if(window.AndroidBridge&&AndroidBridge.saveFile){AndroidBridge.saveFile(f.name,f.type||'application/octet-stream',b64);}else{const a=document.createElement('a');a.href=URL.createObjectURL(f.blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}};reader.readAsDataURL(f.blob);}
-function showWarehouse(){currentTab='warehouse';tabPhotos.classList.remove('active');tabWarehouse.classList.add('active');listBox.style.display='none';photosSection.style.display='none';warehouseSection.style.display='block';renderWarehouse();}
-document.getElementById('chooseFilesBtn').addEventListener('click',()=>document.getElementById('warehouseFileInput').click());
-document.getElementById('warehouseFileInput').addEventListener('change',async e=>{if(e.target.files.length){try{await addWarehouseFiles(e.target.files);e.target.value='';}catch(err){alert('保存失败，可能是手机存储空间不足。');}}});
-document.getElementById('warehouseSearch').addEventListener('input',renderWarehouse);
 
 /* ===================== 删除 ===================== */
 function deleteRow(name){
-  sites=sites.filter(s=>s[0]!==name);
+  if(currentTab==='video'){videoSites=videoSites.filter(s=>s[0]!==name);saveVideoData();}
+  else{sites=sites.filter(s=>s[0]!==name);saveData();}
   renderCurrent();
-  saveData();
 }
 
 /* ===================== 给过滤按钮绑定点击事件 ===================== */
