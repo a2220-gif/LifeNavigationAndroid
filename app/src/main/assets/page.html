@@ -451,7 +451,7 @@ async function openBackgroundCache(){
     else if(window.DesktopBridge&&DesktopBridge.getCachedBackgroundImages)cached=parseCachedBackgrounds(await DesktopBridge.getCachedBackgroundImages());
     else cached=bgItems.slice();
     const valid=[];
-    for(const item of cached){if(item&&item.source&&await bgImageMatchesOrientation(item.source)){const siteUrl=item.siteUrl||'';valid.push({source:item.source,sourceUrl:siteUrl,siteUrl,isCrawler:/^https?:\\/\\//i.test(siteUrl)});}}
+    for(const item of cached){if(item&&item.source&&await bgImageMatchesOrientation(item.source)){const siteUrl=item.siteUrl||'';valid.push({source:item.source,sourceUrl:siteUrl,siteUrl,isCrawler:/^https?:\/\//i.test(siteUrl)});}}
     renderBackgroundCache(valid);
   }catch(error){summary.textContent='读取缓存失败：'+(error&&error.message?error.message:'未知错误');}
 }
