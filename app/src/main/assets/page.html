@@ -244,6 +244,12 @@ header #menuToggle{margin-left:auto;flex:0 0 42px;font-size:1.35rem;letter-spaci
       <button type="submit">添加到视频库</button>
     </form>
   </section>
+  <section class="quick-add-section" id="videoUrlManagementSection">
+    <h2>网址管理 · 视频库</h2>
+    <input type="search" id="videoUrlManagementSearch" placeholder="搜索视频库名称或网址，筛选后删除" autocomplete="off">
+    <div id="videoUrlManagementList"><p class="url-manage-hint">输入名称或网址关键词，查找需要删除的视频链接。</p></div>
+    <small>仅显示搜索匹配项，不会自动罗列全部视频网址。</small>
+  </section>
 </div>
 <nav>
   <button id="tab-photos">图片库</button>
@@ -355,6 +361,7 @@ function renderCurrent(){
   if(currentTab==='photos')fillTable('tbodySites',sites);
   else if(currentTab==='video')fillTable('tbodyVideos',videoSites);
   renderUrlManagement();
+  renderVideoUrlManagement();
 }
 function renderUrlManagement(){
   const host=document.getElementById('urlManagementList');
@@ -394,6 +401,44 @@ function renderUrlManagement(){
   });
 }
 document.getElementById('urlManagementSearch')?.addEventListener('input',renderUrlManagement);
+function renderVideoUrlManagement(){
+  const host=document.getElementById('videoUrlManagementList');
+  const search=document.getElementById('videoUrlManagementSearch');
+  if(!host||!search)return;
+  const query=search.value.trim().toLocaleLowerCase();
+  host.replaceChildren();
+  if(!query){
+    const hint=document.createElement('p');hint.className='url-manage-hint';
+    hint.textContent='输入名称或网址关键词，查找需要删除的视频链接。';
+    host.appendChild(hint);return;
+  }
+  const matches=videoSites.filter(item=>{
+    const name=String(item[0]||'').toLocaleLowerCase();
+    const url=String(item[1]||'').toLocaleLowerCase();
+    return name.includes(query)||url.includes(query);
+  });
+  if(!matches.length){
+    const empty=document.createElement('p');empty.className='url-manage-hint';
+    empty.textContent='没有找到匹配的视频库链接。';host.appendChild(empty);return;
+  }
+  const summary=document.createElement('p');summary.className='url-manage-hint';
+  summary.textContent='找到 '+matches.length+' 个匹配视频链接';host.appendChild(summary);
+  matches.forEach(([name,url])=>{
+    const row=document.createElement('div');row.className='url-manage-row';
+    const info=document.createElement('div');info.className='url-manage-info';
+    const title=document.createElement('strong');title.textContent=name;
+    const address=document.createElement('small');address.textContent=url;
+    info.append(title,address);
+    const remove=document.createElement('button');remove.type='button';remove.className='url-manage-delete';remove.textContent='删除';
+    remove.addEventListener('click',()=>{
+      if(!confirm('确定从视频库删除“'+name+'”吗？'))return;
+      videoSites=videoSites.filter(item=>item[1]!==url);
+      saveVideoData();renderCurrent();
+    });
+    row.append(info,remove);host.appendChild(row);
+  });
+}
+document.getElementById('videoUrlManagementSearch')?.addEventListener('input',renderVideoUrlManagement);
 
 /* ===================== 全局背景图库 ===================== */
 let bgItems=[],bgIndex=-1,bgCurrentUrl='',bgInitialized=false;
