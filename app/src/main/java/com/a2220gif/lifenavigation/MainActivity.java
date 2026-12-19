@@ -439,7 +439,7 @@ public class MainActivity extends Activity {
       renderAttempts++;String rendered=renderPageForCrawler(current);
       if(rendered!=null&&!rendered.isEmpty()){
        html=html+" "+rendered;
-       Matcher apiResources=Pattern.compile("(?is)<meta\\s+name=\\"lifenav-api\\"\\s+content=\\"([^\\\" ]+)\\"").matcher(rendered);
+       Matcher apiResources=Pattern.compile("(?is)<meta\\s+name=\"lifenav-api\"\\s+content=\"([^\" ]+)\"").matcher(rendered);
        int apiFetched=0;
        while(apiResources.find()&&apiFetched<12){
         String apiUrl=apiResources.group(1).replace("&amp;","&");
