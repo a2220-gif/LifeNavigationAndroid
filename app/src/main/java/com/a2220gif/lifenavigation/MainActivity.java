@@ -493,6 +493,7 @@ public class MainActivity extends Activity {
     }catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(MainActivity.this,"导出失败",android.widget.Toast.LENGTH_SHORT).show());}});
    }
    @JavascriptInterface public void requestImageCandidates(String url,String id){fetchImages(url,id);}
+   @JavascriptInterface public void importLocalBackgroundImages(){runOnUiThread(()->MainActivity.this.importLocalBackgroundImages());}
   },"AndroidBridge");
   webView.setWebChromeClient(new WebChromeClient(){
    @Override public boolean onShowFileChooser(WebView v,android.webkit.ValueCallback<Uri[]> cb,FileChooserParams p){if(fileChooserCallback!=null)fileChooserCallback.onReceiveValue(null);fileChooserCallback=cb;Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(Intent.createChooser(i,"选择要保存的文件"),2025);return true;}
