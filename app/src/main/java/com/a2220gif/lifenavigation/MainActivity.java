@@ -500,9 +500,57 @@ public class MainActivity extends Activity {
   });
   if(state==null)webView.loadUrl("file:///android_asset/page.html");else webView.restoreState(state);
  }
+
+ private String importedImageExtension(String mime){
+  if(mime==null)return ".jpg";String m=mime.toLowerCase();
+  if(m.contains("png"))return ".png";if(m.contains("webp"))return ".webp";
+  if(m.contains("gif"))return ".gif";if(m.contains("avif"))return ".avif";
+  if(m.contains("jpeg")||m.contains("jpg"))return ".jpg";return null;
+ }
+ private boolean importOneBackgroundImage(Uri uri)throws Exception{
+  if(uri==null)return false;
+  String mime=getContentResolver().getType(uri);String ext=importedImageExtension(mime);
+  if(ext==null)return false;
+  byte[] data;
+  try(InputStream in=getContentResolver().openInputStream(uri)){
+   if(in==null)return false;java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+   byte[] buffer=new byte[8192];int n;
+   while((n=in.read(buffer))!=-1){if(bytes.size()+n>20*1024*1024)return false;bytes.write(buffer,0,n);}
+   data=bytes.toByteArray();
+  }
+  if(data.length<16)return false;
+  BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+  BitmapFactory.decodeByteArray(data,0,data.length,bounds);
+  if(bounds.outWidth<1||bounds.outHeight<1)return false;
+  byte[] digest=MessageDigest.getInstance("SHA-256").digest(data);StringBuilder hash=new StringBuilder();
+  for(byte b:digest)hash.append(String.format("%02x",b));
+  File dir=backgroundCacheDir();if(!dir.exists()&&!dir.mkdirs())return false;
+  File out=new File(dir,hash.toString()+ext);if(out.exists())return false;
+  try(FileOutputStream stream=new FileOutputStream(out)){stream.write(data);stream.getFD().sync();}
+  return true;
+ }
+ private void importLocalBackgroundImages(){
+  try{
+   Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);
+   intent.setType("image/*");intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+   startActivityForResult(intent,2027);
+  }catch(Exception e){android.widget.Toast.makeText(this,"无法打开图片选择器",android.widget.Toast.LENGTH_SHORT).show();}
+ }
  @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
   super.onActivityResult(requestCode,resultCode,data);
   if(requestCode==2025&&fileChooserCallback!=null){Uri[] results=null;if(resultCode==RESULT_OK&&data!=null){if(data.getClipData()!=null){int n=data.getClipData().getItemCount();results=new Uri[n];for(int i=0;i<n;i++)results[i]=data.getClipData().getItemAt(i).getUri();}else if(data.getData()!=null)results=new Uri[]{data.getData()};}fileChooserCallback.onReceiveValue(results);fileChooserCallback=null;}
+  else if(requestCode==2027){
+   int imported=0,duplicates=0,failed=0;
+   if(resultCode==RESULT_OK&&data!=null){
+    ArrayList<Uri> selected=new ArrayList<>();
+    if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();i++)selected.add(data.getClipData().getItemAt(i).getUri());}
+    else if(data.getData()!=null)selected.add(data.getData());
+    for(Uri uri:selected){try{if(importOneBackgroundImage(uri))imported++;else duplicates++;}catch(Exception e){failed++;backgroundLog("local-image-import-error","error="+e.getClass().getSimpleName()+":"+e.getMessage());}}
+   }
+   if(imported>0&&webView!=null)webView.evaluateJavascript("window.__refreshCachedBackgrounds&&window.__refreshCachedBackgrounds();",null);
+   String message="导入完成："+imported+" 张";if(duplicates>0)message+="，重复或不支持 "+duplicates+" 张";if(failed>0)message+="，失败 "+failed+" 张";
+   android.widget.Toast.makeText(this,resultCode==RESULT_OK?message:"已取消导入",android.widget.Toast.LENGTH_LONG).show();
+  }
   else if(requestCode==2026){if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null&&pendingDownloadBytes!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out!=null)out.write(pendingDownloadBytes);android.widget.Toast.makeText(this,"文件已保存",android.widget.Toast.LENGTH_SHORT).show();}catch(Exception e){android.widget.Toast.makeText(this,"保存失败",android.widget.Toast.LENGTH_SHORT).show();}}pendingDownloadBytes=null;}
  }
  private void openExternal(Uri uri){try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){}}
