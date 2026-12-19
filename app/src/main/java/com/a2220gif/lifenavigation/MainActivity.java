@@ -466,7 +466,7 @@ public class MainActivity extends Activity {
      String html=downloadHtmlPage(current);if(html==null)html="";
      JSONArray extracted=extractImages(html,current);
      // 先处理静态HTML；只有候选不足时才启动昂贵的WebView动态渲染。
-     if(extracted.length()<80&&renderAttempts<18&&System.currentTimeMillis()<deadline){
+     if(extracted.length()<45&&renderAttempts<24&&System.currentTimeMillis()<deadline){
       renderAttempts++;String rendered=renderPageForCrawler(current);
       if(rendered!=null&&!rendered.isEmpty()){
        html=html+" "+rendered;
@@ -501,7 +501,7 @@ public class MainActivity extends Activity {
    }finally{
     activeCrawlerRequests.remove(requestKey);
     long finishedAt=System.currentTimeMillis();
-    // 有候选结果后6小时冷却；无结果时10分钟后重试，兼顾流量与故障恢复。
+    // 候选结果不等于成功入库：仅本次无候选时短暂冷却；成功入库的长冷却由图片下载成功路径单独设置。
     long cooldown=images.length()>0?10L*60L*1000L:3L*60L*1000L;
     getSharedPreferences("crawler_state",MODE_PRIVATE).edit().putLong("next:"+requestKey,finishedAt+cooldown).apply();
     backgroundLog("ai-crawler-cooldown-set","url="+requestKey+" cooldownMs="+cooldown);
